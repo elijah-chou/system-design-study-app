@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { transformSync } from 'esbuild';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,12 +70,11 @@ const MODULE_SPECS = [
 
 function loadTsModuleExports(filePath) {
   const source = fs.readFileSync(filePath, 'utf8');
-  const transpiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
+  // Transpile with esbuild: TypeScript 7's `typescript` package no longer
+  // ships the compiler API (no ts.transpileModule / ts.ModuleKind), so the
+  // previous ts.transpileModule call cannot work. esbuild strips types and
+  // emits CommonJS with identical runtime behavior for these data modules.
+  const { code } = transformSync(source, { loader: 'ts', format: 'cjs' });
 
   const exportsObj = {};
   const moduleObj = { exports: exportsObj };
@@ -85,7 +84,7 @@ function loadTsModuleExports(filePath) {
     require: () => ({}),
   };
 
-  vm.runInNewContext(transpiled.outputText, sandbox, { filename: filePath });
+  vm.runInNewContext(code, sandbox, { filename: filePath });
   return moduleObj.exports;
 }
 

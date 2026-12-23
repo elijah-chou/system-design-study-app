@@ -40,6 +40,7 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 window.HTMLElement.prototype.scrollIntoView = () => {};
+window.scrollTo = () => {};
 
 if (!navigator.clipboard) {
   Object.defineProperty(navigator, 'clipboard', {

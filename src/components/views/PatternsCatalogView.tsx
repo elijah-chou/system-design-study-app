@@ -21,6 +21,10 @@ import {
   Copy,
   X,
   Link2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import { MasteryStatus } from '../../types';
@@ -58,9 +62,11 @@ export const PatternsCatalogView: React.FC = () => {
   const [selectedDistId, setSelectedDistId] = useState<string>(DISTRIBUTED_PATTERNS[0].id);
   const [codeViewMode, setCodeViewMode] = useState<CodeViewMode>('split');
   const [showNotesDrawer, setShowNotesDrawer] = useState<boolean>(false);
+  const [isMobileRosterOpen, setIsMobileRosterOpen] = useState<boolean>(true);
   const [activeSimulatorLab, setActiveSimulatorLab] = useState<SimulatorLabId>('circuit-breaker');
   const [copiedSnippetKey, setCopiedSnippetKey] = useState<string | null>(null);
   const copyTimeoutRef = useRef<number | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -158,33 +164,44 @@ export const PatternsCatalogView: React.FC = () => {
   }, [groupFilter, difficultyFilter, searchQuery]);
 
   const activeSwPattern: SoftwarePattern = useMemo(() => {
-    return (
-      SOFTWARE_PATTERNS.find((p) => p.id === selectedSwId) ||
-      filteredSoftwarePatterns[0] ||
-      SOFTWARE_PATTERNS[0]
-    );
-  }, [selectedSwId, filteredSoftwarePatterns]);
+    return SOFTWARE_PATTERNS.find((p) => p.id === selectedSwId)!;
+  }, [selectedSwId]);
 
   const activeDistPattern: DistributedPattern = useMemo(() => {
-    return (
-      DISTRIBUTED_PATTERNS.find((p) => p.id === selectedDistId) ||
-      filteredDistributedPatterns[0] ||
-      DISTRIBUTED_PATTERNS[0]
-    );
-  }, [selectedDistId, filteredDistributedPatterns]);
+    return DISTRIBUTED_PATTERNS.find((p) => p.id === selectedDistId)!;
+  }, [selectedDistId]);
 
   const currentItem = activeTab === 'software' ? activeSwPattern : activeDistPattern;
   const currentMastery: MasteryStatus = mastery[currentItem.id] || 'unstarted';
   const isBookmarked = bookmarks.includes(currentItem.id);
   const currentNote = notes[currentItem.id] || '';
 
-  // Progress statistics across all 26 patterns
+  // Progress statistics across all patterns
   const totalPatternsCount = SOFTWARE_PATTERNS.length + DISTRIBUTED_PATTERNS.length;
   const masteredPatternsCount = useMemo(() => {
     return [...SOFTWARE_PATTERNS, ...DISTRIBUTED_PATTERNS].filter(
       (p) => mastery[p.id] === 'mastered'
     ).length;
   }, [mastery]);
+
+  const activePatternList =
+    activeTab === 'software' ? filteredSoftwarePatterns : filteredDistributedPatterns;
+  const activePatternIdx = activePatternList.findIndex((p) => p.id === currentItem.id);
+
+  const handleSelectPattern = (id: string, scrollOnMobile = false) => {
+    if (activeTab === 'software') setSelectedSwId(id);
+    else setSelectedDistId(id);
+    setSelectedItemId(id);
+    if (scrollOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleStepPattern = (delta: -1 | 1) => {
+    const baseIdx = activePatternIdx >= 0 ? activePatternIdx : 0;
+    const nextIdx = (baseIdx + delta + activePatternList.length) % activePatternList.length;
+    handleSelectPattern(activePatternList[nextIdx].id, false);
+  };
 
   const launchLabForPattern = (labId: SimulatorLabId) => {
     setActiveSimulatorLab(labId);
@@ -194,11 +211,11 @@ export const PatternsCatalogView: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header & Module Switcher Tabs */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400 mb-1">
-              <Layers className="w-4 h-4" />
+              <Layers className="w-4 h-4 shrink-0" />
               Software &amp; Distributed Architecture Patterns
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-white">
@@ -231,15 +248,16 @@ export const PatternsCatalogView: React.FC = () => {
         {/* 3 Primary Navigation Tabs */}
         <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-800/80">
           <button
+            type="button"
             onClick={() => handleTabSwitch('software')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
               activeTab === 'software'
                 ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/10'
                 : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
             }`}
           >
-            <Boxes className="w-4 h-4" />
-            Classic Software Patterns (GoF)
+            <Boxes className="w-4 h-4 shrink-0" />
+            <span>Classic Software Patterns (GoF)</span>
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono ${
                 activeTab === 'software' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-700 text-slate-300'
@@ -250,15 +268,16 @@ export const PatternsCatalogView: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => handleTabSwitch('distributed')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
               activeTab === 'distributed'
                 ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/10'
                 : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
             }`}
           >
-            <CloudCog className="w-4 h-4" />
-            Distributed &amp; Cloud Patterns
+            <CloudCog className="w-4 h-4 shrink-0" />
+            <span>Distributed &amp; Cloud Patterns</span>
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono ${
                 activeTab === 'distributed' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-700 text-slate-300'
@@ -269,15 +288,16 @@ export const PatternsCatalogView: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => handleTabSwitch('labs')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
               activeTab === 'labs'
                 ? 'bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/10'
                 : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
             }`}
           >
-            <FlaskConical className="w-4 h-4" />
-            Interactive Pattern Labs (3 Simulators)
+            <FlaskConical className="w-4 h-4 shrink-0" />
+            <span>Interactive Pattern Labs (3 Simulators)</span>
           </button>
         </div>
       </div>
@@ -292,7 +312,7 @@ export const PatternsCatalogView: React.FC = () => {
         /* TABS 1 & 2: CATALOG EXPLORER + DETAIL WORKSPACE */
         <div className="space-y-5">
           {/* Filter & Search Bar */}
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -306,7 +326,7 @@ export const PatternsCatalogView: React.FC = () => {
                     ? 'Search GoF patterns, anti-patterns, tags (e.g., Middleware, Proxy)...'
                     : 'Search distributed patterns (e.g., Outbox, Saga, Consistent Hashing)...'
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-8 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-8 py-2 text-base sm:text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
               />
               {searchQuery && (
                 <button
@@ -347,7 +367,7 @@ export const PatternsCatalogView: React.FC = () => {
               aria-label="Filter patterns by difficulty"
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-base sm:text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
             >
               <option value="ALL">All Difficulties</option>
               <option value="Fundamental">Fundamental</option>
@@ -360,90 +380,132 @@ export const PatternsCatalogView: React.FC = () => {
           {/* Main Master-Detail Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Sidebar: Pattern Roster List */}
-            <div className="lg:col-span-4 space-y-2 max-h-[780px] overflow-y-auto pr-1">
-              {(activeTab === 'software' ? filteredSoftwarePatterns : filteredDistributedPatterns)
-                .length === 0 ? (
-                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 text-center space-y-2.5">
-                  <p className="text-xs text-slate-400">
-                    No patterns match your current filter criteria.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setGroupFilter('ALL');
-                      setDifficultyFilter('ALL');
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
-                  >
-                    Reset Filters
-                  </button>
-                </div>
-              ) : (
-                (activeTab === 'software'
-                  ? filteredSoftwarePatterns
-                  : filteredDistributedPatterns
-                ).map((item) => {
-                  const isSelected = item.id === currentItem.id;
-                  const itemMastery = mastery[item.id] || 'unstarted';
-                  const itemBookmarked = bookmarks.includes(item.id);
-                  return (
+            <div className="lg:col-span-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => setIsMobileRosterOpen((open) => !open)}
+                aria-expanded={isMobileRosterOpen}
+                className="lg:hidden w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <span className="truncate">
+                  Pattern Roster ({activePatternList.length}) · Active: {currentItem.title}
+                </span>
+                {isMobileRosterOpen ? (
+                  <ChevronUp className="w-4 h-4 text-cyan-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-cyan-400 shrink-0" />
+                )}
+              </button>
+
+              <div
+                className={`${
+                  isMobileRosterOpen ? 'block' : 'hidden lg:block'
+                } space-y-2 max-h-72 lg:max-h-[780px] overflow-y-auto pr-1`}
+              >
+                {activePatternList.length === 0 ? (
+                  <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 text-center space-y-2.5">
+                    <p className="text-xs text-slate-400">
+                      No patterns match your current filter criteria.
+                    </p>
                     <button
-                      key={item.id}
+                      type="button"
                       onClick={() => {
-                        if (activeTab === 'software') setSelectedSwId(item.id);
-                        else setSelectedDistId(item.id);
-                        setSelectedItemId(item.id);
+                        setSearchQuery('');
+                        setGroupFilter('ALL');
+                        setDifficultyFilter('ALL');
                       }}
-                      className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer flex flex-col gap-1.5 ${
-                        isSelected
-                          ? 'bg-slate-800/95 border-cyan-500/60 shadow-md'
-                          : 'bg-slate-900/70 border-slate-800/90 hover:bg-slate-800/50 hover:border-slate-700'
-                      }`}
+                      className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-sm text-white leading-snug">
-                          {item.title}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {itemBookmarked && (
-                            <Bookmark className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                          )}
-                          {itemMastery === 'mastered' && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          )}
-                          {itemMastery === 'learning' && (
-                            <BookOpen className="w-4 h-4 text-amber-400" />
-                          )}
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-slate-400 line-clamp-2">{item.summary}</p>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">
-                          {item.group}
-                        </span>
-                        <span
-                          className={`text-[10px] font-medium px-2 py-0.5 rounded border ${
-                            DIFFICULTY_STYLES[item.difficulty] || DIFFICULTY_STYLES.Intermediate
-                          }`}
-                        >
-                          {item.difficulty}
-                        </span>
-                      </div>
+                      Reset Filters
                     </button>
-                  );
-                })
-              )}
+                  </div>
+                ) : (
+                  activePatternList.map((item) => {
+                    const isSelected = item.id === currentItem.id;
+                    const itemMastery = mastery[item.id] || 'unstarted';
+                    const itemBookmarked = bookmarks.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectPattern(item.id, true)}
+                        className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer flex flex-col gap-1.5 ${
+                          isSelected
+                            ? 'bg-slate-800/95 border-cyan-500/60 shadow-md'
+                            : 'bg-slate-900/70 border-slate-800/90 hover:bg-slate-800/50 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-sm text-white leading-snug">
+                            {item.title}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {itemBookmarked && (
+                              <Bookmark className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                            )}
+                            {itemMastery === 'mastered' && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            )}
+                            {itemMastery === 'learning' && (
+                              <BookOpen className="w-4 h-4 text-amber-400" />
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-400 line-clamp-2">{item.summary}</p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">
+                            {item.group}
+                          </span>
+                          <span
+                            className={`text-[10px] font-medium px-2 py-0.5 rounded border ${
+                              DIFFICULTY_STYLES[item.difficulty]
+                            }`}
+                          >
+                            {item.difficulty}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             {/* Right Workspace: Deep-Dive Pattern Details */}
-            <div className="lg:col-span-8 space-y-6">
+            <div ref={detailRef} className="lg:col-span-8 space-y-5 sm:space-y-6 scroll-mt-20 min-w-0">
+              {/* Mobile Prev/Next Pattern Stepper */}
+              {activePatternList.length > 1 && (
+                <div className="lg:hidden flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => handleStepPattern(-1)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-200 hover:border-cyan-500/40 cursor-pointer"
+                    aria-label="Previous pattern"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Prev</span>
+                  </button>
+                  <span className="text-xs font-mono text-slate-400 truncate">
+                    Pattern {activePatternIdx >= 0 ? activePatternIdx + 1 : 1} / {activePatternList.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleStepPattern(1)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-200 hover:border-cyan-500/40 cursor-pointer"
+                    aria-label="Next pattern"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* Top Card: Title, Mastery Controls, Bookmark, Notes Trigger */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5">
+              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                         {currentItem.category} &bull; {currentItem.group}
@@ -464,6 +526,7 @@ export const PatternsCatalogView: React.FC = () => {
                   {/* Action Controls: Bookmark, Notes, Mastery Status */}
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => toggleBookmark(currentItem.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition cursor-pointer ${
                         isBookmarked
@@ -478,6 +541,7 @@ export const PatternsCatalogView: React.FC = () => {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setShowNotesDrawer((s) => !s)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition cursor-pointer ${
                         showNotesDrawer || currentNote.trim().length > 0
@@ -493,7 +557,7 @@ export const PatternsCatalogView: React.FC = () => {
 
                 {/* Mastery Selector Strip */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-slate-400 mr-1">Mastery Status:</span>
                     {(
                       [
@@ -507,8 +571,9 @@ export const PatternsCatalogView: React.FC = () => {
                       return (
                         <button
                           key={st.id}
+                          type="button"
                           onClick={() => setItemMastery(currentItem.id, st.id)}
-                          className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                             active
                               ? st.id === 'mastered'
                                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
@@ -541,14 +606,15 @@ export const PatternsCatalogView: React.FC = () => {
                 {/* Collapsible Personal Study Notes Drawer */}
                 {showNotesDrawer && (
                   <div className="p-4 rounded-xl bg-indigo-950/20 border border-indigo-500/30 space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
-                        <StickyNote className="w-3.5 h-3.5" />
+                        <StickyNote className="w-3.5 h-3.5 shrink-0" />
                         Personal Interview &amp; Architecture Notes (Auto-Saved to LocalStorage)
                       </label>
                       <button
+                        type="button"
                         onClick={() => setShowNotesDrawer(false)}
-                        className="text-xs text-slate-400 hover:text-white"
+                        className="text-xs text-slate-400 hover:text-white cursor-pointer shrink-0"
                       >
                         Close
                       </button>
@@ -558,7 +624,7 @@ export const PatternsCatalogView: React.FC = () => {
                       value={currentNote}
                       onChange={(e) => setItemNote(currentItem.id, e.target.value)}
                       placeholder="Jot down key talking points, production anecdotes, or trade-offs for this pattern..."
-                      className="w-full bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+                      className="w-full bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
                     />
                   </div>
                 )}
@@ -630,8 +696,9 @@ export const PatternsCatalogView: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
                           <button
+                            type="button"
                             onClick={() => setCodeViewMode('split')}
                             className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1 cursor-pointer transition ${
                               codeViewMode === 'split'
@@ -643,6 +710,7 @@ export const PatternsCatalogView: React.FC = () => {
                             Side-by-Side
                           </button>
                           <button
+                            type="button"
                             onClick={() => setCodeViewMode('bad')}
                             className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition ${
                               codeViewMode === 'bad'
@@ -653,6 +721,7 @@ export const PatternsCatalogView: React.FC = () => {
                             Before (Anti-Pattern)
                           </button>
                           <button
+                            type="button"
                             onClick={() => setCodeViewMode('good')}
                             className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition ${
                               codeViewMode === 'good'
@@ -671,10 +740,10 @@ export const PatternsCatalogView: React.FC = () => {
                         }`}
                       >
                         {(codeViewMode === 'split' || codeViewMode === 'bad') && (
-                          <div className="p-4 overflow-x-auto">
-                            <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="p-4 min-w-0 overflow-x-auto">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                               <div className="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
-                                <AlertOctagon className="w-3.5 h-3.5" />
+                                <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
                                 {activeSwPattern.codeComparison.badTitle}
                               </div>
                               <button
@@ -706,10 +775,10 @@ export const PatternsCatalogView: React.FC = () => {
                         )}
 
                         {(codeViewMode === 'split' || codeViewMode === 'good') && (
-                          <div className="p-4 overflow-x-auto bg-emerald-950/5">
-                            <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="p-4 min-w-0 overflow-x-auto bg-emerald-950/5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                               <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                 {activeSwPattern.codeComparison.goodTitle}
                               </div>
                               <button
@@ -753,8 +822,13 @@ export const PatternsCatalogView: React.FC = () => {
                         <AlertOctagon className="w-4 h-4" />
                         Production Anti-Patterns &amp; Smells to Avoid
                       </h3>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
+                      <div
+                        className="table-container"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Production anti-patterns and smells to avoid"
+                      >
+                        <table className="responsive-data-table w-full text-left text-xs">
                           <thead>
                             <tr className="border-b border-slate-800 text-slate-400">
                               <th className="py-2 pr-3">Anti-Pattern Name</th>
@@ -765,13 +839,22 @@ export const PatternsCatalogView: React.FC = () => {
                           <tbody className="divide-y divide-slate-800/70">
                             {activeSwPattern.antiPatterns.map((ap, i) => (
                               <tr key={i}>
-                                <td className="py-2.5 pr-3 font-semibold text-rose-300 whitespace-nowrap align-top">
+                                <td
+                                  data-label="Anti-Pattern"
+                                  className="py-2.5 pr-3 font-semibold text-rose-300 sm:whitespace-nowrap align-top"
+                                >
                                   {ap.name}
                                 </td>
-                                <td className="py-2.5 px-3 text-slate-300 align-top">
+                                <td
+                                  data-label="Symptom"
+                                  className="py-2.5 px-3 text-slate-300 align-top"
+                                >
                                   {ap.symptom}
                                 </td>
-                                <td className="py-2.5 pl-3 text-emerald-300 align-top">
+                                <td
+                                  data-label="Idiomatic Fix"
+                                  className="py-2.5 pl-3 text-emerald-300 align-top"
+                                >
                                   {ap.fix}
                                 </td>
                               </tr>
@@ -813,8 +896,7 @@ export const PatternsCatalogView: React.FC = () => {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {activeSwPattern.relatedPatternIds.map((relId) => {
-                            const relPattern = SOFTWARE_PATTERNS.find((p) => p.id === relId);
-                            if (!relPattern) return null;
+                            const relPattern = SOFTWARE_PATTERNS.find((p) => p.id === relId)!;
                             return (
                               <button
                                 key={relId}
@@ -954,8 +1036,13 @@ export const PatternsCatalogView: React.FC = () => {
                         <ShieldAlert className="w-4 h-4" />
                         Edge-Case Failure Modes &amp; Staff-Level Mitigations
                       </h3>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
+                      <div
+                        className="table-container"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Edge-case failure modes and mitigations"
+                      >
+                        <table className="responsive-data-table w-full text-left text-xs">
                           <thead>
                             <tr className="border-b border-slate-800 text-slate-400">
                               <th className="py-2 pr-3">Failure Scenario</th>
@@ -966,13 +1053,22 @@ export const PatternsCatalogView: React.FC = () => {
                           <tbody className="divide-y divide-slate-800/70">
                             {activeDistPattern.failureModes.map((fm, i) => (
                               <tr key={i}>
-                                <td className="py-2.5 pr-3 font-semibold text-amber-300 align-top">
+                                <td
+                                  data-label="Failure Scenario"
+                                  className="py-2.5 pr-3 font-semibold text-amber-300 align-top"
+                                >
                                   {fm.scenario}
                                 </td>
-                                <td className="py-2.5 px-3 text-rose-200/90 align-top">
+                                <td
+                                  data-label="Blast Radius"
+                                  className="py-2.5 px-3 text-rose-200/90 align-top"
+                                >
                                   {fm.impact}
                                 </td>
-                                <td className="py-2.5 pl-3 text-emerald-300 align-top">
+                                <td
+                                  data-label="Mitigation"
+                                  className="py-2.5 pl-3 text-emerald-300 align-top"
+                                >
                                   {fm.mitigation}
                                 </td>
                               </tr>
@@ -984,12 +1080,12 @@ export const PatternsCatalogView: React.FC = () => {
 
                     {/* Production Reference Implementation / Config Snippet */}
                     <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
-                      <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-white flex items-center gap-2">
-                          <Terminal className="w-4 h-4 text-cyan-400" />
-                          {activeDistPattern.codeOrConfigSnippet.title}
+                      <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white flex items-center gap-2 min-w-0">
+                          <Terminal className="w-4 h-4 text-cyan-400 shrink-0" />
+                          <span className="break-words">{activeDistPattern.codeOrConfigSnippet.title}</span>
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-800 text-cyan-300">
                             {activeDistPattern.codeOrConfigSnippet.language}
                           </span>
@@ -1001,7 +1097,7 @@ export const PatternsCatalogView: React.FC = () => {
                                 activeDistPattern.codeOrConfigSnippet.code
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+                            className="touch-compact inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
                             aria-label="Copy reference snippet"
                           >
                             {copiedSnippetKey === `${activeDistPattern.id}-snippet` ? (

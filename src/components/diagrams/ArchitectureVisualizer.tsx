@@ -125,10 +125,7 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
     if (flowMode === 'all') return true;
     if (flowMode === 'read') return edge.pathType === 'read' || edge.pathType === 'both';
     if (flowMode === 'write') return edge.pathType === 'write' || edge.pathType === 'both' || edge.pathType === 'async';
-    if (flowMode === 'outage') {
-      return edge.from === activeNode?.id || edge.to === activeNode?.id;
-    }
-    return true;
+    return edge.from === activeNode?.id || edge.to === activeNode?.id;
   };
 
   const getEdgeColor = (edge: ArchitectureEdge): string => {
@@ -223,11 +220,21 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
       </div>
 
       {/* Layered SVG Topology Canvas */}
-      <div className="relative bg-slate-950/90 border border-slate-800 rounded-xl overflow-x-auto shadow-inner">
-        <svg
-          viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="w-full min-w-[780px] h-auto select-none"
+      <div className="relative bg-slate-950/90 border border-slate-800 rounded-xl overflow-hidden shadow-inner">
+        <div className="sm:hidden px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
+          <span>Swipe diagram sideways →</span>
+          <span className="text-indigo-300 font-medium">Tap any node to inspect</span>
+        </div>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Interactive architecture topology diagram"
+          className="overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
         >
+          <svg
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+            className="w-full min-w-[780px] h-auto select-none"
+          >
           <defs>
             <pattern id="arch-grid" width="24" height="24" patternUnits="userSpaceOnUse">
               <circle cx="2" cy="2" r="1" fill="rgba(148, 163, 184, 0.12)" />
@@ -403,9 +410,19 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
             return (
               <g
                 key={node.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`Inspect ${node.label} (${TIER_META[node.tier].label})`}
                 transform={`translate(${pos.x}, ${pos.y})`}
                 onClick={() => setSelectedNodeId(node.id)}
-                className="cursor-pointer group"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedNodeId(node.id);
+                  }
+                }}
+                className="cursor-pointer group focus:outline-none"
               >
                 {/* Glow Backdrop when selected */}
                 {isSelected && (
@@ -484,12 +501,13 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
                   fontSize="8.5"
                   fontWeight="600"
                 >
-                  {isSelected ? '● Inspecting' : 'Click to inspect'}
+                  {isSelected ? '● Inspecting' : 'Tap to inspect'}
                 </text>
               </g>
             );
           })}
-        </svg>
+          </svg>
+        </div>
       </div>
 
       {/* Selected Node Inspection & Outage Blast-Radius Panel */}
@@ -502,7 +520,7 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800/80">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
                 className={`px-2.5 py-0.5 text-xs font-semibold rounded-md border ${
                   TIER_META[activeNode.tier].badgeClass
@@ -525,7 +543,7 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
                   key={n.id}
                   type="button"
                   onClick={() => setSelectedNodeId(n.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
                     n.id === activeNode.id
                       ? 'bg-indigo-500 text-white'
                       : 'bg-slate-800 text-slate-400 hover:text-slate-200'

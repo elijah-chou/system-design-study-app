@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Brain,
   RotateCcw,
@@ -120,6 +120,8 @@ export const ActiveRecallView: React.FC = () => {
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastSwipeAtRef = useRef<number>(0);
 
   // --- Quiz State ---
   const [quizFilter, setQuizFilter] = useState<QuizFilter>('all');
@@ -176,14 +178,14 @@ export const ActiveRecallView: React.FC = () => {
 
   const handleGradeCard = useCallback(
     (rating: 'again' | 'hard' | 'good' | 'easy') => {
-      if (!currentCard) return;
-      const currentBox = flashcardScores[currentCard.id]?.box ?? 1;
+      const card = currentCard!;
+      const currentBox = flashcardScores[card.id]?.box ?? 1;
       const nextBox = computeNextLeitnerBox(currentBox, rating);
       const staysInFilter =
         boxFilter === 'all' ||
         (boxFilter === 'due' ? nextBox <= 2 : nextBox >= 4);
 
-      recordFlashcardReview(currentCard.id, rating);
+      recordFlashcardReview(card.id, rating);
       setIsFlipped(false);
       if (staysInFilter) {
         setCurrentIndex(
@@ -203,10 +205,8 @@ export const ActiveRecallView: React.FC = () => {
     return QUIZ_QUESTIONS.filter((q) => q.category === quizFilter);
   }, [quizFilter]);
 
-  const currentQuestion = filteredQuestions[quizIndex] ?? filteredQuestions[0] ?? null;
-  const currentSelectedOption = currentQuestion
-    ? selectedAnswers[currentQuestion.id]
-    : undefined;
+  const currentQuestion = filteredQuestions[quizIndex];
+  const currentSelectedOption = selectedAnswers[currentQuestion.id];
 
   const answeredCount = useMemo(
     () => filteredQuestions.filter((q) => selectedAnswers[q.id] !== undefined).length,
@@ -293,9 +293,7 @@ export const ActiveRecallView: React.FC = () => {
       } else if (activeTab === 'quiz' && currentQuestion) {
         if (['1', '2', '3', '4'].includes(e.key)) {
           const idx = parseInt(e.key, 10) - 1;
-          if (idx < currentQuestion.options.length) {
-            handleSelectOption(idx);
-          }
+          handleSelectOption(idx);
         } else if (e.key === 'ArrowRight') {
           setQuizIndex((prev) => Math.min(filteredQuestions.length - 1, prev + 1));
         } else if (e.key === 'ArrowLeft') {
@@ -319,16 +317,53 @@ export const ActiveRecallView: React.FC = () => {
     filteredQuestions.length,
   ]);
 
+  const handleCardTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleCardTouchCancel = () => {
+    touchStartRef.current = null;
+  };
+
+  const handleCardTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || filteredCards.length <= 1) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      lastSwipeAtRef.current = Date.now();
+      setIsFlipped(false);
+      if (dx < 0) {
+        setCurrentIndex((safeIndex + 1) % Math.max(1, filteredCards.length));
+      } else {
+        setCurrentIndex(safeIndex > 0 ? safeIndex - 1 : Math.max(0, filteredCards.length - 1));
+      }
+    }
+  };
+
+  const handleCardClick = () => {
+    if (Date.now() - lastSwipeAtRef.current < 400) {
+      lastSwipeAtRef.current = 0;
+      return;
+    }
+    setIsFlipped((prev) => !prev);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Mode Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/70 border border-slate-800 rounded-xl p-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/70 border border-slate-800 rounded-xl p-4 sm:p-5">
         <div>
           <div className="flex items-center gap-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Brain className="w-4 h-4" />
+            <Brain className="w-4 h-4 shrink-0" />
             Active Recall & Production Diagnostics
           </div>
-          <h1 className="text-2xl font-bold text-slate-100">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-100">
             Spaced Repetition & Staff Scenario Simulator
           </h1>
           <p className="text-sm text-slate-400 mt-1">
@@ -336,43 +371,45 @@ export const ActiveRecallView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             onClick={() => setShowCheatSheet((prev) => !prev)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-all ${
+            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
               showCheatSheet
                 ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
                 : 'bg-slate-950 border-slate-800 text-indigo-300 hover:border-indigo-500/40'
             }`}
           >
-            <Gauge className="w-3.5 h-3.5" />
+            <Gauge className="w-3.5 h-3.5 shrink-0" />
             <span>Latency &amp; Capacity Cheat Sheet</span>
-            {showCheatSheet ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {showCheatSheet ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
           </button>
 
-          <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-lg border border-slate-800">
+          <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 bg-slate-950 p-1.5 rounded-lg border border-slate-800">
             <button
+              type="button"
               onClick={() => setActiveTab('flashcards')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                 activeTab === 'flashcards'
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Layers className="w-4 h-4" />
-              Leitner Flashcards ({allFlashcards.length})
+              <Layers className="w-4 h-4 shrink-0" />
+              <span className="truncate">Leitner Flashcards ({allFlashcards.length})</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('quiz')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                 activeTab === 'quiz'
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ShieldAlert className="w-4 h-4" />
-              Scenario &amp; Anti-Pattern Quiz ({QUIZ_QUESTIONS.length})
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span className="truncate">Scenario &amp; Anti-Pattern Quiz ({QUIZ_QUESTIONS.length})</span>
             </button>
           </div>
         </div>
@@ -380,10 +417,10 @@ export const ActiveRecallView: React.FC = () => {
 
       {/* Toggleable Latency & Capacity Numbers Cheat Sheet Drawer */}
       {showCheatSheet && (
-        <div className="bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-5 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-emerald-400" />
+              <Cpu className="w-4 h-4 text-emerald-400 shrink-0" />
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-100">
                 Back-of-the-Envelope Latency &amp; Capacity Numbers Cheat Sheet
               </h2>
@@ -428,7 +465,7 @@ export const ActiveRecallView: React.FC = () => {
                     key={rule.rule}
                     className="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-200">{rule.rule}</span>
                       <span className="text-xs font-mono font-bold text-amber-300">{rule.value}</span>
                     </div>
@@ -444,7 +481,7 @@ export const ActiveRecallView: React.FC = () => {
       {activeTab === 'flashcards' ? (
         <div className="space-y-6">
           {/* Leitner Box 1-5 Mastery Breakdown */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             {[
               { box: 1, label: 'Box 1 • New / Again', color: 'border-rose-500/40 bg-rose-500/10 text-rose-300' },
               { box: 2, label: 'Box 2 • Learning', color: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
@@ -454,7 +491,7 @@ export const ActiveRecallView: React.FC = () => {
             ].map(({ box, label, color }) => (
               <div
                 key={box}
-                className={`border rounded-xl p-3.5 flex flex-col justify-between ${color}`}
+                className={`border rounded-xl p-3 sm:p-3.5 flex flex-col justify-between last:col-span-2 sm:last:col-span-1 ${color}`}
               >
                 <span className="text-xs font-medium opacity-85">{label}</span>
                 <div className="flex items-baseline justify-between mt-2">
@@ -470,13 +507,14 @@ export const ActiveRecallView: React.FC = () => {
           </div>
 
           {/* Filter Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/50 border border-slate-800/80 rounded-xl p-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/50 border border-slate-800/80 rounded-xl p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center gap-1.5">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat}
+                  type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     selectedCategory === cat
                       ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
                       : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-transparent'
@@ -487,8 +525,9 @@ export const ActiveRecallView: React.FC = () => {
               ))}
               {customFlashcards.length > 0 && (
                 <button
+                  type="button"
                   onClick={() => setSelectedCategory('Custom / Pack')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer ${
                     selectedCategory === 'Custom / Pack'
                       ? 'bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40'
                       : 'bg-slate-800/60 text-fuchsia-300/80 hover:text-fuchsia-200 border border-fuchsia-500/20'
@@ -512,7 +551,7 @@ export const ActiveRecallView: React.FC = () => {
                   key={f.id}
                   type="button"
                   onClick={() => setBoxFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     boxFilter === f.id
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                       : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
@@ -524,7 +563,7 @@ export const ActiveRecallView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShuffleSeed((s) => s + 1)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 cursor-pointer ${
                   shuffleSeed > 0
                     ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
                     : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
@@ -539,7 +578,7 @@ export const ActiveRecallView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShuffleSeed(0)}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition-colors cursor-pointer"
                   title="Restore default deck order"
                 >
                   Default Order
@@ -551,14 +590,17 @@ export const ActiveRecallView: React.FC = () => {
           {/* Active Flashcard */}
           {currentCard ? (
             <div className="max-w-3xl mx-auto space-y-4">
-              <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
                 <span>
                   Card <strong className="text-slate-200">{safeIndex + 1}</strong> of{' '}
                   <strong className="text-slate-200">{filteredCards.length}</strong> ({currentCard.category})
                 </span>
-                <span className="flex items-center gap-1.5">
+                <span className="hidden sm:flex items-center gap-1.5">
                   <Keyboard className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Press <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Space</kbd> to flip, <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">1–4</kbd> to grade</span>
+                </span>
+                <span className="sm:hidden text-[11px] text-indigo-300/90">
+                  Swipe ← / → · Tap to flip
                 </span>
               </div>
 
@@ -567,23 +609,26 @@ export const ActiveRecallView: React.FC = () => {
                 tabIndex={0}
                 aria-pressed={isFlipped}
                 aria-label={isFlipped ? 'Flashcard answer shown. Activate to show question.' : 'Flashcard question. Activate to reveal answer.'}
-                onClick={() => setIsFlipped((prev) => !prev)}
+                onClick={handleCardClick}
+                onTouchStart={handleCardTouchStart}
+                onTouchEnd={handleCardTouchEnd}
+                onTouchCancel={handleCardTouchCancel}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.code === 'Space') {
                     e.preventDefault();
                     setIsFlipped((prev) => !prev);
                   }
                 }}
-                className="cursor-pointer select-none bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 rounded-2xl p-7 min-h-[290px] flex flex-col justify-between transition-all shadow-xl"
+                className="cursor-pointer select-none bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 rounded-2xl p-4 sm:p-7 min-h-[240px] sm:min-h-[290px] flex flex-col justify-between transition-all shadow-xl"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300">
                       {currentCard.category}
                     </span>
                     <span
                       className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
-                        DIFFICULTY_BADGE[currentCard.difficulty] || DIFFICULTY_BADGE.Intermediate
+                        DIFFICULTY_BADGE[currentCard.difficulty]
                       }`}
                     >
                       {currentCard.difficulty}
@@ -601,20 +646,20 @@ export const ActiveRecallView: React.FC = () => {
                 </div>
 
                 {!isFlipped ? (
-                  <div className="my-8 text-center space-y-4">
+                  <div className="my-6 sm:my-8 text-center space-y-3 sm:space-y-4">
                     <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-indigo-400 font-semibold">
-                      <Sparkles className="w-3.5 h-3.5" /> Prompt (Click or Space to Reveal)
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" /> Prompt (Tap or Space to Reveal)
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-semibold text-slate-100 leading-relaxed max-w-2xl mx-auto">
+                    <h2 className="text-lg sm:text-2xl font-semibold text-slate-100 leading-relaxed max-w-2xl mx-auto">
                       {currentCard.front}
                     </h2>
                   </div>
                 ) : (
-                  <div className="my-6 space-y-4">
+                  <div className="my-5 sm:my-6 space-y-4">
                     <div className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
                       Architectural Breakdown
                     </div>
-                    <div className="text-slate-200 text-sm sm:text-base whitespace-pre-line leading-relaxed bg-slate-950/70 border border-slate-800/90 rounded-xl p-4">
+                    <div className="text-slate-200 text-sm sm:text-base whitespace-pre-line leading-relaxed bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 sm:p-4">
                       {currentCard.back}
                     </div>
                     <div className="bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-3.5 flex items-start gap-2.5">
@@ -645,8 +690,8 @@ export const ActiveRecallView: React.FC = () => {
               </div>
 
               {/* Navigation & Self-Grading Controls */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center justify-center sm:justify-start gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -655,7 +700,7 @@ export const ActiveRecallView: React.FC = () => {
                         safeIndex > 0 ? safeIndex - 1 : Math.max(0, filteredCards.length - 1)
                       );
                     }}
-                    className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
+                    className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer"
                     title="Previous Card (Left Arrow)"
                     aria-label="Previous Card"
                   >
@@ -664,7 +709,7 @@ export const ActiveRecallView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsFlipped((prev) => !prev)}
-                    className="px-4 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                    className="flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
                   >
                     {isFlipped ? 'Show Question' : 'Flip Card [Space]'}
                   </button>
@@ -674,7 +719,7 @@ export const ActiveRecallView: React.FC = () => {
                       setIsFlipped(false);
                       setCurrentIndex((safeIndex + 1) % Math.max(1, filteredCards.length));
                     }}
-                    className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
+                    className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer"
                     title="Next Card (Right Arrow)"
                     aria-label="Next Card"
                   >
@@ -682,31 +727,35 @@ export const ActiveRecallView: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 w-full sm:w-auto">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full sm:w-auto">
                   <button
+                    type="button"
                     onClick={() => handleGradeCard('again')}
-                    className="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition-colors"
+                    className="px-3 py-2.5 sm:py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Again [1]
                     <span className="block text-[10px] font-normal opacity-75">Reset Box 1</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleGradeCard('hard')}
-                    className="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold transition-colors"
+                    className="px-3 py-2.5 sm:py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Hard [2]
                     <span className="block text-[10px] font-normal opacity-75">Hold Box</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleGradeCard('good')}
-                    className="px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition-colors"
+                    className="px-3 py-2.5 sm:py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Good [3]
                     <span className="block text-[10px] font-normal opacity-75">+1 Box</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleGradeCard('easy')}
-                    className="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-colors"
+                    className="px-3 py-2.5 sm:py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Easy [4]
                     <span className="block text-[10px] font-normal opacity-75">+2 Boxes</span>
@@ -718,11 +767,12 @@ export const ActiveRecallView: React.FC = () => {
             <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-10 text-center space-y-3">
               <p className="text-slate-300 font-medium">No flashcards match the current filter.</p>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedCategory('All');
                   setBoxFilter('all');
                 }}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium"
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -734,7 +784,7 @@ export const ActiveRecallView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
             {/* Quiz Filter & Progress */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 rounded-xl p-3.5 sm:p-4">
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
@@ -745,12 +795,13 @@ export const ActiveRecallView: React.FC = () => {
                 ).map((tab) => (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => {
                       setQuizFilter(tab.id);
                       setQuizIndex(0);
                       setQuizCompleted(false);
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       quizFilter === tab.id
                         ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
                         : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
@@ -770,8 +821,9 @@ export const ActiveRecallView: React.FC = () => {
                   ({filteredQuestions.length} total)
                 </span>
                 <button
+                  type="button"
                   onClick={handleResetQuiz}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Reset
                 </button>
@@ -779,9 +831,9 @@ export const ActiveRecallView: React.FC = () => {
             </div>
 
             {currentQuestion && (
-              <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-5">
+              <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold px-2.5 py-1 rounded bg-slate-800 text-slate-300">
                       Scenario {quizIndex + 1} of {filteredQuestions.length}
                     </span>
@@ -794,7 +846,7 @@ export const ActiveRecallView: React.FC = () => {
                     </span>
                     {currentQuestion.antiPatternName && (
                       <span className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         {currentQuestion.antiPatternName}
                       </span>
                     )}
@@ -839,9 +891,10 @@ export const ActiveRecallView: React.FC = () => {
                     return (
                       <button
                         key={idx}
+                        type="button"
                         onClick={() => handleSelectOption(idx)}
                         disabled={isAnswered}
-                        className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3 ${btnStyle}`}
+                        className={`w-full text-left p-3.5 sm:p-4 rounded-xl border transition-all flex items-start gap-3 cursor-pointer disabled:cursor-default ${btnStyle}`}
                       >
                         <span className="w-6 h-6 rounded-md bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
@@ -871,25 +924,27 @@ export const ActiveRecallView: React.FC = () => {
                 )}
 
                 {/* Question Stepper */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
                   <button
+                    type="button"
                     onClick={() => setQuizIndex((prev) => Math.max(0, prev - 1))}
                     disabled={quizIndex === 0}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 cursor-pointer disabled:cursor-default"
                   >
                     <ChevronLeft className="w-4 h-4" /> Previous
                   </button>
-                  <span className="text-xs text-slate-400">
+                  <span className="hidden sm:inline text-xs text-slate-400">
                     Use keys <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">1–4</kbd> to answer
                   </span>
                   <button
+                    type="button"
                     onClick={() =>
                       setQuizIndex((prev) =>
                         Math.min(filteredQuestions.length - 1, prev + 1)
                       )
                     }
                     disabled={quizIndex === filteredQuestions.length - 1}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-medium text-white"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-medium text-white cursor-pointer disabled:cursor-default"
                   >
                     Next Scenario <ChevronRight className="w-4 h-4" />
                   </button>

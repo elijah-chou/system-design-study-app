@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   Layers,
@@ -11,6 +11,10 @@ import {
   Terminal,
   Sparkles,
   PackagePlus,
+  X,
+  Bookmark,
+  RotateCcw,
+  CheckCircle2,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import { ViewId } from '../../types';
@@ -37,15 +41,51 @@ export const Sidebar: React.FC = () => {
     activeView,
     setActiveView,
     mastery,
+    bookmarks,
     customTopics,
     customFlashcards,
     installedPacks,
     isMobileNavOpen,
     setMobileNavOpen,
+    resetProgress,
   } = useStudy();
   const [collapsed, setCollapsed] = useState(false);
+  const closeDrawerBtnRef = useRef<HTMLButtonElement>(null);
 
-  const modules: NavModule[] = useMemo(() => {
+  // Manage Escape dismissal, body scroll lock, focus move/restore, and desktop resize auto-close
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      closeDrawerBtnRef.current?.focus();
+    }, 20);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileNavOpen(false);
+      }
+    };
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [isMobileNavOpen, setMobileNavOpen]);
+
+  const { modules, overallMastered, overallTotal, overallPct } = useMemo(() => {
     const patternIds = [
       ...SOFTWARE_PATTERNS.map((p) => p.id),
       ...DISTRIBUTED_PATTERNS.map((p) => p.id),
@@ -55,8 +95,10 @@ export const Sidebar: React.FC = () => {
     const caseIds = CASE_STUDIES.map((c) => c.id);
     const customIds = customTopics.map((t) => t.id);
     const allIds = [...patternIds, ...tradeoffIds, ...matrixIds, ...caseIds, ...customIds];
+    const masteredCount = allIds.filter((id) => mastery[id] === 'mastered').length;
+    const pct = Math.round((masteredCount / allIds.length) * 100);
 
-    return [
+    const list: NavModule[] = [
       {
         id: 'dashboard',
         label: 'Study Dashboard',
@@ -123,33 +165,56 @@ export const Sidebar: React.FC = () => {
         accentColor: 'text-teal-400',
       },
     ];
-  }, [customTopics, customFlashcards, installedPacks]);
+
+    return {
+      modules: list,
+      overallMastered: masteredCount,
+      overallTotal: allIds.length,
+      overallPct: pct,
+    };
+  }, [customTopics, customFlashcards, installedPacks, mastery]);
 
   return (
     <>
       {isMobileNavOpen && (
         <div
-          className="fixed inset-0 top-16 z-30 bg-slate-950/70 backdrop-blur-xs lg:hidden"
+          data-testid="mobile-nav-backdrop"
+          className="fixed inset-0 top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 bg-slate-950/75 backdrop-blur-xs lg:hidden overscroll-contain"
           onClick={() => setMobileNavOpen(false)}
           aria-hidden="true"
         />
       )}
       <aside
+        id="mobile-nav-drawer"
         aria-label="Curriculum Navigation"
         className={`${
-          collapsed ? 'lg:w-18 w-68' : 'w-68'
-        } fixed lg:static inset-y-0 top-16 lg:top-0 left-0 z-40 lg:z-auto shrink-0 border-r border-slate-800/80 bg-slate-950/95 lg:bg-slate-950/75 flex flex-col justify-between transition-all duration-200 select-none overflow-y-auto ${
-          isMobileNavOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full lg:translate-x-0'
+          collapsed ? 'lg:w-18 mobile-drawer-width' : 'mobile-drawer-width lg:w-68'
+        } fixed lg:static top-[calc(4rem+env(safe-area-inset-top,0px))] lg:top-0 bottom-0 left-0 mobile-drawer-height lg:h-auto z-40 lg:z-auto shrink-0 border-r border-slate-800/80 bg-slate-950/95 lg:bg-slate-950/75 flex flex-col justify-between transition-transform lg:transition-all duration-200 select-none overflow-y-auto overscroll-contain safe-bottom ${
+          isMobileNavOpen
+            ? 'translate-x-0 visible shadow-2xl shadow-black/70'
+            : '-translate-x-full invisible lg:visible lg:translate-x-0'
         }`}
       >
         {/* Navigation items */}
         <div className="p-3 space-y-1.5">
           <div className="flex items-center justify-between px-2 py-1.5 mb-1">
-            {!collapsed && (
-              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                Curriculum Modules
-              </span>
-            )}
+            <span
+              className={`text-[11px] font-mono uppercase tracking-wider text-slate-500 ${
+                collapsed ? 'lg:hidden' : ''
+              }`}
+            >
+              Curriculum Modules
+            </span>
+            <button
+              ref={closeDrawerBtnRef}
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              className="lg:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors cursor-pointer ml-auto"
+              title="Close navigation drawer"
+              aria-label="Close navigation drawer"
+            >
+              <X className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
@@ -193,37 +258,83 @@ export const Sidebar: React.FC = () => {
                   <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-300' : mod.accentColor}`} />
                 </div>
 
-                {!collapsed && (
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-sm font-medium truncate">{mod.label}</span>
-                      {mod.badgeText ? (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 shrink-0">
-                          {mod.badgeText}
-                        </span>
-                      ) : totalCount > 0 && mod.id !== 'dashboard' ? (
-                        <span
-                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
-                            masteredCount === totalCount
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                              : 'bg-slate-900 text-slate-400 border border-slate-800'
-                          }`}
-                        >
-                          {masteredCount}/{totalCount}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
+                <div className={`flex-1 min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm font-medium truncate">{mod.label}</span>
+                    {mod.badgeText ? (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 shrink-0">
+                        {mod.badgeText}
+                      </span>
+                    ) : totalCount > 0 && mod.id !== 'dashboard' ? (
+                      <span
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                          masteredCount === totalCount
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-slate-900 text-slate-400 border border-slate-800'
+                        }`}
+                      >
+                        {masteredCount}/{totalCount}
+                      </span>
+                    ) : null}
                   </div>
-                )}
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
+                </div>
               </button>
             );
           })}
         </div>
 
-        {/* Bottom Keyboard Shortcuts / Local-First Status Card */}
-        {!collapsed && (
-          <div className="p-3 m-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+        {/* Bottom Panel: Mobile Progress & Reset on < lg, Keyboard Shortcuts on >= lg */}
+        <div className={`p-3 space-y-2 ${collapsed ? 'lg:hidden' : ''}`}>
+          {/* Mobile-only Mastery Summary & Reset */}
+          <div className="lg:hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-medium text-slate-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                {overallMastered}/{overallTotal} Mastered
+              </span>
+              <span className="font-mono text-emerald-400">{overallPct}%</span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300"
+                style={{ width: `${overallPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveView('dashboard');
+                  setMobileNavOpen(false);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 hover:border-amber-500/40 cursor-pointer"
+              >
+                <Bookmark className="w-3.5 h-3.5 text-amber-400" />
+                <span>{bookmarks.length} Pinned</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Reset all local mastery progress, bookmarks, notes, and quiz scores?'
+                    )
+                  ) {
+                    resetProgress();
+                    setMobileNavOpen(false);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/40 text-xs text-slate-400 hover:text-rose-300 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Keyboard Shortcuts / Local-First Status Card */}
+          <div className="hidden lg:block p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
               <Terminal className="w-3.5 h-3.5 text-indigo-400" />
               <span>Keyboard-First Controls</span>
@@ -253,7 +364,7 @@ export const Sidebar: React.FC = () => {
               <span>Local-First Persistence Active</span>
             </div>
           </div>
-        )}
+        </div>
       </aside>
     </>
   );

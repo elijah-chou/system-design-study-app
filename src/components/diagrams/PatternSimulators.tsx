@@ -192,8 +192,13 @@ const CircuitBreakerLab: React.FC = () => {
           </div>
 
           {/* Visual SVG State Machine */}
-          <div className="bg-slate-950/90 border border-slate-800/80 rounded-xl p-4">
-            <svg viewBox="0 0 600 185" className="w-full h-44">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Circuit breaker state machine diagram"
+            className="bg-slate-950/90 border border-slate-800/80 rounded-xl p-3 sm:p-4 overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+          >
+            <svg viewBox="0 0 600 185" className="w-full min-w-[440px] h-auto">
               <defs>
                 <marker id="arrow-slate" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                   <path d="M0,0 L8,4 L0,8 Z" fill="#64748b" />
@@ -309,17 +314,19 @@ const CircuitBreakerLab: React.FC = () => {
           {/* Action Buttons & Threshold Sliders */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
+              type="button"
               onClick={() => sendRequest(true)}
               className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-medium text-xs transition cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               Send Healthy Request (200 OK)
             </button>
             <button
+              type="button"
               onClick={() => sendRequest(false)}
               className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-medium text-xs transition cursor-pointer"
             >
-              <XCircle className="w-4 h-4" />
+              <XCircle className="w-4 h-4 shrink-0" />
               Send Failing Request (503 Timeout)
             </button>
           </div>
@@ -368,11 +375,11 @@ const CircuitBreakerLab: React.FC = () => {
         </div>
 
         {/* Right: Live Telemetry Feed & Latency Savings */}
-        <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Activity className="w-4 h-4 text-cyan-400" />
+                <Activity className="w-4 h-4 text-cyan-400 shrink-0" />
                 Live Circuit Execution Log
               </h4>
               <span
@@ -397,12 +404,12 @@ const CircuitBreakerLab: React.FC = () => {
                 {logs.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-950/80 border border-slate-800/80"
+                    className="flex flex-wrap items-center justify-between gap-1.5 text-xs px-3 py-2 rounded-lg bg-slate-950/80 border border-slate-800/80"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="text-slate-500 font-mono">#{entry.id}</span>
                       <span
-                        className={`font-medium ${
+                        className={`font-medium truncate ${
                           entry.outcome.includes('SUCCESS')
                             ? 'text-emerald-400'
                             : entry.outcome === 'FAST_FAIL_OPEN'
@@ -415,7 +422,7 @@ const CircuitBreakerLab: React.FC = () => {
                           : entry.outcome}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`font-mono ${
                           entry.latencyMs < 1
@@ -444,11 +451,11 @@ const CircuitBreakerLab: React.FC = () => {
       </div>
 
       {/* Bottom Panel: Exponential Backoff with No Jitter vs Full Jitter */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Flame className="w-4 h-4 text-orange-400" />
+              <Flame className="w-4 h-4 text-orange-400 shrink-0" />
               Retry Storm Visualizer: Exponential Backoff (No Jitter) vs. AWS Full Jitter
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -456,8 +463,9 @@ const CircuitBreakerLab: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={() => setJitterMode('none')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                 jitterMode === 'none'
@@ -468,6 +476,7 @@ const CircuitBreakerLab: React.FC = () => {
               No Jitter (Thundering Herd)
             </button>
             <button
+              type="button"
               onClick={() => setJitterMode('full')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                 jitterMode === 'full'
@@ -479,6 +488,7 @@ const CircuitBreakerLab: React.FC = () => {
             </button>
             {jitterMode === 'full' && (
               <button
+                type="button"
                 onClick={() => setJitterSeed((s) => s + 1)}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
                 title="Re-roll random jitter distribution"
@@ -491,39 +501,46 @@ const CircuitBreakerLab: React.FC = () => {
 
         {/* Bar chart of retry concurrency over time */}
         <div
-          style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}
-          className="grid gap-1.5 items-end h-32 pt-4 px-3 bg-slate-950/90 border border-slate-800/80 rounded-lg"
+          tabIndex={0}
+          role="region"
+          aria-label="Retry storm concurrency bar chart"
+          className="overflow-x-auto overscroll-x-contain bg-slate-950/90 border border-slate-800/80 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
         >
-          {retryBuckets.map((b, i) => {
-            const heightPct = Math.round((b.load / 24) * 100);
-            const isOverload = b.load >= 15;
-            return (
-              <div key={i} className="flex flex-col items-center justify-end h-full">
-                <span className="text-[10px] font-mono text-slate-400 mb-1">
-                  {b.load > 0 ? b.load : ''}
-                </span>
-                <div
-                  style={{ height: `${Math.max(heightPct, b.load > 0 ? 8 : 2)}%` }}
-                  className={`w-full rounded-t transition-all duration-300 ${
-                    b.load === 0
-                      ? 'bg-slate-800/40'
-                      : isOverload
-                      ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]'
-                      : 'bg-emerald-500/80'
-                  }`}
-                />
-                <span className="text-[9px] font-mono text-slate-500 mt-1.5 truncate">
-                  {b.timeRange}
-                </span>
-              </div>
-            );
-          })}
+          <div
+            style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}
+            className="grid gap-1.5 items-end h-32 pt-4 px-3 min-w-[480px]"
+          >
+            {retryBuckets.map((b, i) => {
+              const heightPct = Math.round((b.load / 24) * 100);
+              const isOverload = b.load >= 15;
+              return (
+                <div key={i} className="flex flex-col items-center justify-end h-full">
+                  <span className="text-[10px] font-mono text-slate-400 mb-1">
+                    {b.load > 0 ? b.load : ''}
+                  </span>
+                  <div
+                    style={{ height: `${Math.max(heightPct, b.load > 0 ? 8 : 2)}%` }}
+                    className={`w-full rounded-t transition-all duration-300 ${
+                      b.load === 0
+                        ? 'bg-slate-800/40'
+                        : isOverload
+                        ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]'
+                        : 'bg-emerald-500/80'
+                    }`}
+                  />
+                  <span className="text-[9px] font-mono text-slate-500 mt-1.5 truncate">
+                    {b.timeRange}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
           <div>
             Peak Simultaneous Server Load:{' '}
-            <span className={`font-mono font-bold ${maxBucketLoad >= 15 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            <span className={`font-mono font-bold ${jitterMode === 'none' ? 'text-rose-400' : 'text-emerald-400'}`}>
               {maxBucketLoad} reqs/tick
             </span>{' '}
             {jitterMode === 'none'
@@ -825,8 +842,13 @@ const RateLimiterLab: React.FC = () => {
             Click &ldquo;Send 1 Request&rdquo; or &ldquo;Trigger 2x Window Boundary Exploit&rdquo; above to compare algorithm decisions.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Rate limiter admission decision log"
+            className="overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-cyan-500/50 rounded-lg"
+          >
+            <table className="w-full text-left text-xs min-w-[540px]">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
                   <th className="py-2 pr-3">#</th>
@@ -844,7 +866,7 @@ const RateLimiterLab: React.FC = () => {
                     <td className="py-2 px-3 font-medium text-slate-200">{row.scenario}</td>
                     <td className="py-2 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded font-mono text-[11px] ${
+                        className={`px-2 py-0.5 rounded font-mono text-[11px] whitespace-nowrap ${
                           row.tokenBucketAllowed
                             ? 'bg-emerald-500/15 text-emerald-300'
                             : 'bg-rose-500/15 text-rose-300'
@@ -855,7 +877,7 @@ const RateLimiterLab: React.FC = () => {
                     </td>
                     <td className="py-2 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded font-mono text-[11px] ${
+                        className={`px-2 py-0.5 rounded font-mono text-[11px] whitespace-nowrap ${
                           row.leakyAllowed
                             ? 'bg-emerald-500/15 text-emerald-300'
                             : 'bg-rose-500/15 text-rose-300'
@@ -866,7 +888,7 @@ const RateLimiterLab: React.FC = () => {
                     </td>
                     <td className="py-2 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded font-mono text-[11px] ${
+                        className={`px-2 py-0.5 rounded font-mono text-[11px] whitespace-nowrap ${
                           row.fixedWindowAllowed
                             ? 'bg-amber-500/20 text-amber-300'
                             : 'bg-rose-500/15 text-rose-300'
@@ -877,7 +899,7 @@ const RateLimiterLab: React.FC = () => {
                     </td>
                     <td className="py-2 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded font-mono text-[11px] ${
+                        className={`px-2 py-0.5 rounded font-mono text-[11px] whitespace-nowrap ${
                           row.slidingWindowAllowed
                             ? 'bg-emerald-500/15 text-emerald-300'
                             : 'bg-rose-500/20 text-rose-300 font-semibold'
@@ -962,10 +984,9 @@ const ConsistentHashingLab: React.FC = () => {
 
   // Map each key to its clockwise owner on the ring
   const keyPlacements = useMemo(() => {
-    if (ringTokens.length === 0) return [];
     return keys.map((key) => {
       const keyAngle = hashAngle(`key:${key}`);
-      // First vnode with angle >= keyAngle, or wrap around toringTokens[0]
+      // First vnode with angle >= keyAngle, or wrap around to ringTokens[0]
       const owner =
         ringTokens.find((t) => t.angle >= keyAngle) ?? ringTokens[0];
       return {
@@ -980,9 +1001,6 @@ const ConsistentHashingLab: React.FC = () => {
 
   // Calculate what happens if the last active node crashes (Consistent Hashing vs Modulo hash % N)
   const migrationStats = useMemo(() => {
-    if (activeNodes.length <= 1) {
-      return { consistentRemappedPct: 0, moduloRemappedPct: 0, droppedNode: 'N/A' };
-    }
     const survivingNodes = activeNodes.slice(0, activeNodes.length - 1);
     const droppedNode = activeNodes[activeNodes.length - 1].id;
 
@@ -1022,13 +1040,11 @@ const ConsistentHashingLab: React.FC = () => {
   }, [activeNodes, vnodeCount, keys, ringTokens]);
 
   const addPhysicalNode = () => {
-    if (activeNodes.length >= NODE_PALETTE.length) return;
-    setActiveNodes(NODE_PALETTE.slice(0, activeNodes.length + 1));
+    setActiveNodes(NODE_PALETTE.slice(0, Math.min(NODE_PALETTE.length, activeNodes.length + 1)));
   };
 
   const removePhysicalNode = () => {
-    if (activeNodes.length <= 2) return;
-    setActiveNodes(activeNodes.slice(0, activeNodes.length - 1));
+    setActiveNodes(activeNodes.slice(0, Math.max(2, activeNodes.length - 1)));
   };
 
   const handleAddKey = (e: React.FormEvent) => {
@@ -1051,11 +1067,11 @@ const ConsistentHashingLab: React.FC = () => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Interactive SVG Hash Ring */}
-      <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-xl p-5 flex flex-col items-center">
+      <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col items-center">
         <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
-              <Server className="w-4 h-4 text-cyan-400" />
+              <Server className="w-4 h-4 text-cyan-400 shrink-0" />
               32-Bit Consistent Hash Ring ([0, 2&sup3;&sup2;-1])
             </h3>
             <p className="text-xs text-slate-400">
@@ -1063,8 +1079,9 @@ const ConsistentHashingLab: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
             <button
+              type="button"
               onClick={() => setVnodeCount(1)}
               className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition ${
                 vnodeCount === 1
@@ -1075,6 +1092,7 @@ const ConsistentHashingLab: React.FC = () => {
               1 VNode (Skewed)
             </button>
             <button
+              type="button"
               onClick={() => setVnodeCount(4)}
               className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer transition ${
                 vnodeCount === 4
@@ -1088,7 +1106,7 @@ const ConsistentHashingLab: React.FC = () => {
         </div>
 
         {/* SVG Ring */}
-        <svg viewBox="0 0 320 320" className="w-72 h-72 my-1">
+        <svg viewBox="0 0 320 320" className="w-full max-w-[288px] aspect-square h-auto my-1">
           {/* Outer Ring Circle */}
           <circle
             cx="160"
@@ -1164,8 +1182,9 @@ const ConsistentHashingLab: React.FC = () => {
         </svg>
 
         {/* Add / Remove Physical Node Controls */}
-        <div className="flex flex-wrap items-center gap-2 mt-2">
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
           <button
+            type="button"
             onClick={addPhysicalNode}
             disabled={activeNodes.length >= NODE_PALETTE.length}
             className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
@@ -1174,6 +1193,7 @@ const ConsistentHashingLab: React.FC = () => {
             Scale Up (+1 Node)
           </button>
           <button
+            type="button"
             onClick={removePhysicalNode}
             disabled={activeNodes.length <= 2}
             className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition"
@@ -1185,7 +1205,7 @@ const ConsistentHashingLab: React.FC = () => {
       </div>
 
       {/* Right: Load Distribution & Cache Stampede Comparison */}
-      <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-5">
+      <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col justify-between space-y-5">
         <div>
           <h4 className="text-sm font-semibold text-white mb-1">
             Per-Shard Key Load Balance &amp; Ownership
@@ -1235,17 +1255,17 @@ const ConsistentHashingLab: React.FC = () => {
         </div>
 
         {/* Custom Key Injector */}
-        <form onSubmit={handleAddKey} className="flex gap-2">
+        <form onSubmit={handleAddKey} className="flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={customKeyInput}
             onChange={(e) => setCustomKeyInput(e.target.value)}
             placeholder="Inject custom key (e.g., tenant:acme)..."
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 sm:py-1.5 text-base sm:text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
           />
           <button
             type="submit"
-            className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-medium cursor-pointer"
+            className="px-3 py-2 sm:py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-medium cursor-pointer shrink-0"
           >
             Hash Key
           </button>

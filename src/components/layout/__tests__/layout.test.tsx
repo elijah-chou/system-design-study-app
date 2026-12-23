@@ -3,8 +3,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Navbar } from '../Navbar';
 import { Sidebar } from '../Sidebar';
+import { MobileBottomNav } from '../MobileBottomNav';
 import { CommandPalette } from '../CommandPalette';
 import { StudyProvider, useStudy } from '../../../context/StudyContext';
+import { CASE_STUDIES } from '../../../data/caseStudies';
 
 describe('Navbar Component', () => {
   it('renders brand identity, navigates on clicks, and triggers actions', () => {
@@ -245,11 +247,256 @@ describe('Mobile Navigation Integration', () => {
     expect(ctxRef!.isMobileNavOpen).toBe(false);
     expect(patternsBtn.getAttribute('aria-current')).toBe('page');
 
-    // Reopen and dismiss via backdrop click
+    // Reopen and dismiss via backdrop click (and verify body scroll lock toggles cleanly)
     fireEvent.click(screen.getByLabelText('Open navigation menu'));
     expect(ctxRef!.isMobileNavOpen).toBe(true);
-    const backdrop = document.querySelector('[aria-hidden="true"].fixed')!;
+    expect(document.body.style.overflow).toBe('hidden');
+    const backdrop = screen.getByTestId('mobile-nav-backdrop');
     fireEvent.click(backdrop);
     expect(ctxRef!.isMobileNavOpen).toBe(false);
+    expect(document.body.style.overflow).toBe('');
+
+    // Reopen and dismiss via Escape key
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+    // Reopen and dismiss via in-drawer close button
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    fireEvent.click(screen.getByLabelText('Close navigation drawer'));
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+  });
+
+  it('navigates primary views and toggles More drawer from MobileBottomNav', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <Sidebar />
+        <MobileBottomNav />
+      </StudyProvider>
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Mobile Quick Navigation' });
+    expect(nav).toBeDefined();
+
+    // Switch through primary tabs
+    fireEvent.click(screen.getByRole('button', { name: 'Patterns' }));
+    expect(ctxRef!.activeView).toBe('patterns');
+    expect(screen.getByRole('button', { name: 'Patterns' }).getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trade-Offs' }));
+    expect(ctxRef!.activeView).toBe('tradeoffs');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
+    expect(ctxRef!.activeView).toBe('practice');
+
+    // Open More drawer and verify aria-expanded & preserved aria-current
+    const moreBtn = screen.getByLabelText('Open all modules menu');
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(moreBtn);
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    expect(screen.getByLabelText('Close all modules menu').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Practice' }).getAttribute('aria-current')).toBe('page');
+
+    // Navigating to a primary tab closes the mobile drawer
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(ctxRef!.activeView).toBe('dashboard');
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+    // Mobile drawer footer actions (Pinned & Reset)
+    fireEvent.click(screen.getByLabelText('Open all modules menu'));
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+    confirmSpy.mockRestore();
+
+    // Navigating to drawer-hosted view highlights More button
+    act(() => {
+      ctxRef!.setActiveView('matrices');
+    });
+    expect(screen.getByLabelText('Open all modules menu').className).toContain('text-indigo-300');
+  });
+
+  it('closes CommandPalette via the mobile Close search button and manages body scroll lock', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <CommandPalette />
+      </StudyProvider>
+    );
+
+    act(() => {
+      ctxRef!.setCommandPaletteOpen(true);
+    });
+    expect(ctxRef!.isCommandPaletteOpen).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    const modalPanel = screen.getByRole('dialog').firstElementChild!;
+    fireEvent.keyDown(modalPanel, { key: 'Tab' });
+    fireEvent.keyDown(modalPanel, { key: 'Tab', shiftKey: true });
+
+    const mobileCloseBtn = screen.getByLabelText('Close search');
+    fireEvent.click(mobileCloseBtn);
+    expect(ctxRef!.isCommandPaletteOpen).toBe(false);
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('covers Navbar quiz badge, Sidebar timers/resize/full-mastery/mobile footer, and CommandPalette full interactions', () => {
+    vi.useFakeTimers();
+    const originalWidth = window.innerWidth;
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    try {
+      render(
+        <StudyProvider>
+          <Probe />
+          <Navbar />
+          <Sidebar />
+          <CommandPalette />
+        </StudyProvider>
+      );
+
+      // Seed quiz history, custom topics (with and without tags), bookmarks, mastered & learning states
+      act(() => {
+        ctxRef!.recordQuizResult(4, 5, 'mixed');
+        ctxRef!.addCustomTopic({
+          title: 'Custom Vector Search',
+          category: 'AI Infra',
+          summary: 'HNSW index architecture',
+          tags: ['hnsw'],
+          domain: 'patterns',
+          keyTakeaways: [],
+          architecturalNotes: '',
+        });
+        ctxRef!.addCustomTopic({
+          title: 'Untagged Custom Topic',
+          category: 'Misc',
+          summary: 'No tags field',
+          tags: undefined as unknown as string[],
+          domain: 'patterns',
+          keyTakeaways: [],
+          architecturalNotes: '',
+        });
+        // Mark all Case Studies mastered to cover Sidebar 100%-complete badge branch
+        CASE_STUDIES.forEach((c) => ctxRef!.setItemMastery(c.id, 'mastered'));
+      });
+
+      act(() => {
+        const [firstCustom, secondCustom] = ctxRef!.customTopics;
+        ctxRef!.toggleBookmark(firstCustom.id);
+        ctxRef!.setItemMastery(firstCustom.id, 'mastered');
+        ctxRef!.setItemMastery(secondCustom.id, 'learning');
+      });
+
+      // Navbar quiz trophy badge renders
+      expect(screen.getByTitle('Practice Flashcards & Architectural Quizzes').textContent).toContain('1');
+
+      // Open mobile sidebar drawer, run focus timer, test non-Escape key, resize <1024 and >=1024
+      fireEvent.click(screen.getByLabelText('Open navigation menu'));
+      act(() => {
+        vi.advanceTimersByTime(30);
+      });
+      fireEvent.keyDown(window, { key: 'a' });
+      expect(ctxRef!.isMobileNavOpen).toBe(true);
+
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 800 });
+      fireEvent(window, new Event('resize'));
+      expect(ctxRef!.isMobileNavOpen).toBe(true);
+
+      // Test mobile footer Pinned button & Reset cancel branch
+      fireEvent.click(screen.getByRole('button', { name: /1 Pinned/i }));
+      expect(ctxRef!.activeView).toBe('dashboard');
+      expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+      fireEvent.click(screen.getByLabelText('Open navigation menu'));
+      const confirmCancel = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      fireEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+      expect(confirmCancel).toHaveBeenCalled();
+      expect(ctxRef!.isMobileNavOpen).toBe(true);
+      confirmCancel.mockRestore();
+
+      // Resize >= 1024 auto-closes drawer
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1200 });
+      fireEvent(window, new Event('resize'));
+      expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+      // Open CommandPalette, flush focus timer, test Custom/Packs filter, hover, click, Tab wrap, and empty arrows/Enter
+      act(() => {
+        ctxRef!.setCommandPaletteOpen(true);
+      });
+      act(() => {
+        vi.advanceTimersByTime(30);
+      });
+
+      // Custom/Packs filter pill & status icons
+      fireEvent.click(screen.getByRole('button', { name: /Custom \/ Packs \(2\)/i }));
+      const options = screen.getAllByRole('option');
+      expect(options.length).toBe(2);
+
+      // Focus trap: Shift+Tab on first focusable wraps to last; Tab on last wraps to first
+      const modalPanel = screen.getByRole('dialog').firstElementChild as HTMLElement;
+      const focusable = Array.from(
+        modalPanel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      focusable[0].focus();
+      fireEvent.keyDown(modalPanel, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(focusable[focusable.length - 1]);
+
+      focusable[focusable.length - 1].focus();
+      fireEvent.keyDown(modalPanel, { key: 'Tab' });
+      expect(document.activeElement).toBe(focusable[0]);
+
+      // Non-edge Tab does not preventDefault
+      if (focusable.length > 2) {
+        focusable[1].focus();
+        fireEvent.keyDown(modalPanel, { key: 'Tab' });
+      }
+
+      // Hover and click an option
+      fireEvent.mouseEnter(options[1]);
+      fireEvent.click(options[1]);
+      expect(ctxRef!.isCommandPaletteOpen).toBe(false);
+      expect(ctxRef!.activeView).toBe('studio');
+
+      // Reopen, search empty results, and exercise ArrowDown / ArrowUp / Enter on empty list
+      act(() => {
+        ctxRef!.setCommandPaletteOpen(true);
+      });
+      const input = screen.getByLabelText('Search curriculum topics');
+      fireEvent.change(input, { target: { value: 'zzz-no-match-anywhere' } });
+      const panel2 = screen.getByRole('dialog').firstElementChild as HTMLElement;
+      fireEvent.keyDown(panel2, { key: 'ArrowDown' });
+      fireEvent.keyDown(panel2, { key: 'ArrowUp' });
+      fireEvent.keyDown(panel2, { key: 'Enter' });
+      expect(ctxRef!.isCommandPaletteOpen).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalWidth,
+      });
+      vi.useRealTimers();
+    }
   });
 });

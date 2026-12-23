@@ -95,12 +95,8 @@ export const TradeoffsExplorerView: React.FC = () => {
   }, [searchQuery, selectedCategory]);
 
   const activeTopic: SystemTradeoffItem = useMemo(() => {
-    return (
-      SYSTEM_TRADEOFFS.find((t) => t.id === activeId) ??
-      filteredTopics[0] ??
-      SYSTEM_TRADEOFFS[0]
-    );
-  }, [activeId, filteredTopics]);
+    return SYSTEM_TRADEOFFS.find((t) => t.id === activeId)!;
+  }, [activeId]);
 
   const currentMastery: MasteryStatus = mastery[activeTopic.id] ?? 'unstarted';
   const isBookmarked = bookmarks.includes(activeTopic.id);
@@ -117,7 +113,6 @@ export const TradeoffsExplorerView: React.FC = () => {
   };
 
   const handleStepTopic = (delta: -1 | 1) => {
-    if (filteredTopics.length <= 1) return;
     const baseIdx = activeTopicIdx >= 0 ? activeTopicIdx : 0;
     const nextIdx = (baseIdx + delta + filteredTopics.length) % filteredTopics.length;
     handleSelectTopic(filteredTopics[nextIdx].id, false);
@@ -309,7 +304,7 @@ export const TradeoffsExplorerView: React.FC = () => {
                         </span>
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                            DIFFICULTY_STYLES[topic.difficulty] ?? DIFFICULTY_STYLES.Intermediate
+                            DIFFICULTY_STYLES[topic.difficulty]
                           }`}
                         >
                           {topic.difficulty}

@@ -164,27 +164,19 @@ export const PatternsCatalogView: React.FC = () => {
   }, [groupFilter, difficultyFilter, searchQuery]);
 
   const activeSwPattern: SoftwarePattern = useMemo(() => {
-    return (
-      SOFTWARE_PATTERNS.find((p) => p.id === selectedSwId) ||
-      filteredSoftwarePatterns[0] ||
-      SOFTWARE_PATTERNS[0]
-    );
-  }, [selectedSwId, filteredSoftwarePatterns]);
+    return SOFTWARE_PATTERNS.find((p) => p.id === selectedSwId)!;
+  }, [selectedSwId]);
 
   const activeDistPattern: DistributedPattern = useMemo(() => {
-    return (
-      DISTRIBUTED_PATTERNS.find((p) => p.id === selectedDistId) ||
-      filteredDistributedPatterns[0] ||
-      DISTRIBUTED_PATTERNS[0]
-    );
-  }, [selectedDistId, filteredDistributedPatterns]);
+    return DISTRIBUTED_PATTERNS.find((p) => p.id === selectedDistId)!;
+  }, [selectedDistId]);
 
   const currentItem = activeTab === 'software' ? activeSwPattern : activeDistPattern;
   const currentMastery: MasteryStatus = mastery[currentItem.id] || 'unstarted';
   const isBookmarked = bookmarks.includes(currentItem.id);
   const currentNote = notes[currentItem.id] || '';
 
-  // Progress statistics across all 26 patterns
+  // Progress statistics across all patterns
   const totalPatternsCount = SOFTWARE_PATTERNS.length + DISTRIBUTED_PATTERNS.length;
   const masteredPatternsCount = useMemo(() => {
     return [...SOFTWARE_PATTERNS, ...DISTRIBUTED_PATTERNS].filter(
@@ -206,7 +198,6 @@ export const PatternsCatalogView: React.FC = () => {
   };
 
   const handleStepPattern = (delta: -1 | 1) => {
-    if (activePatternList.length <= 1) return;
     const baseIdx = activePatternIdx >= 0 ? activePatternIdx : 0;
     const nextIdx = (baseIdx + delta + activePatternList.length) % activePatternList.length;
     handleSelectPattern(activePatternList[nextIdx].id, false);
@@ -469,7 +460,7 @@ export const PatternsCatalogView: React.FC = () => {
                           </span>
                           <span
                             className={`text-[10px] font-medium px-2 py-0.5 rounded border ${
-                              DIFFICULTY_STYLES[item.difficulty] || DIFFICULTY_STYLES.Intermediate
+                              DIFFICULTY_STYLES[item.difficulty]
                             }`}
                           >
                             {item.difficulty}
@@ -905,8 +896,7 @@ export const PatternsCatalogView: React.FC = () => {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {activeSwPattern.relatedPatternIds.map((relId) => {
-                            const relPattern = SOFTWARE_PATTERNS.find((p) => p.id === relId);
-                            if (!relPattern) return null;
+                            const relPattern = SOFTWARE_PATTERNS.find((p) => p.id === relId)!;
                             return (
                               <button
                                 key={relId}

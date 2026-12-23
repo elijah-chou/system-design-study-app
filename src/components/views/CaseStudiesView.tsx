@@ -130,7 +130,7 @@ export const CaseStudiesView: React.FC = () => {
   }, [selectedItemId]);
 
   const activeCase = useMemo(
-    () => CASE_STUDIES.find((c) => c.id === activeCaseId) ?? CASE_STUDIES[0],
+    () => CASE_STUDIES.find((c) => c.id === activeCaseId)!,
     [activeCaseId]
   );
 

@@ -56,17 +56,15 @@ export const MatrixComparisonView: React.FC = () => {
   }, [selectedItemId]);
 
   const currentMatrix: FrameworkMatrix = useMemo(() => {
-    return (
-      FRAMEWORK_MATRICES.find((m) => m.id === activeMatrixId) || FRAMEWORK_MATRICES[0]
-    );
+    return FRAMEWORK_MATRICES.find((m) => m.id === activeMatrixId)!;
   }, [activeMatrixId]);
 
   // Reset contenders & scenario index when switching matrix category
   useEffect(() => {
     const ids = currentMatrix.contenders.map((c) => c.id);
     setSelectedRadarIds(ids);
-    setContenderAId(ids[0] || '');
-    setContenderBId(ids[1] || ids[0] || '');
+    setContenderAId(ids[0]);
+    setContenderBId(ids[1]);
     setActiveScenarioIdx(0);
     setAttributeFilter('');
   }, [currentMatrix]);
@@ -104,12 +102,9 @@ export const MatrixComparisonView: React.FC = () => {
     currentMatrix.contenders[0];
   const contenderB =
     currentMatrix.contenders.find((c) => c.id === contenderBId) ||
-    currentMatrix.contenders[1] ||
-    currentMatrix.contenders[0];
+    currentMatrix.contenders[1];
 
-  const activeScenario =
-    currentMatrix.decisionScenarios[activeScenarioIdx] ||
-    currentMatrix.decisionScenarios[0];
+  const activeScenario = currentMatrix.decisionScenarios[activeScenarioIdx];
   const recommendedContender = currentMatrix.contenders.find(
     (c) => c.id === activeScenario?.recommendedId
   );
@@ -396,7 +391,7 @@ export const MatrixComparisonView: React.FC = () => {
                             key={contender.id}
                             className="p-2.5 sm:p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
                           >
-                            {dim.values[contender.id] || '—'}
+                            {dim.values[contender.id]}
                           </td>
                         ))}
                       </tr>
@@ -511,10 +506,10 @@ export const MatrixComparisonView: React.FC = () => {
               { primary: contenderB, other: contenderA },
             ].map(({ primary, other }, idx) => {
               const winningAxes = currentMatrix.axes.filter(
-                (ax) => (primary.scores[ax] ?? 0) > (other.scores[ax] ?? 0)
+                (ax) => primary.scores[ax] > other.scores[ax]
               );
               const sacrificedAxes = currentMatrix.axes.filter(
-                (ax) => (primary.scores[ax] ?? 0) < (other.scores[ax] ?? 0)
+                (ax) => primary.scores[ax] < other.scores[ax]
               );
               return (
                 <div
@@ -554,7 +549,7 @@ export const MatrixComparisonView: React.FC = () => {
                             key={ax}
                             className="px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[11px] text-emerald-300"
                           >
-                            {ax} (+{(primary.scores[ax] ?? 0) - (other.scores[ax] ?? 0)})
+                            {ax} (+{primary.scores[ax] - other.scores[ax]})
                           </span>
                         ))}
                       </div>

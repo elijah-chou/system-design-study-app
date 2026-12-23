@@ -512,8 +512,8 @@ describe('Enhancement Regression & Feature Tests', () => {
     fireEvent.change(fileInput, { target: { files: [validFile] } });
     await waitFor(() => {
       expect(screen.getByText(/Restored study state from "backup\.json"!/i)).toBeDefined();
+      expect(JSON.parse(localStorage.getItem('sysdesign_study_state_v1')!).mastery['cap-pacelc']).toBe('mastered');
     });
-    expect(JSON.parse(localStorage.getItem('sysdesign_study_state_v1')!).mastery['cap-pacelc']).toBe('mastered');
 
     const invalidFile = new File(['not-json'], 'bad.json', { type: 'application/json' });
     fireEvent.change(fileInput, { target: { files: [invalidFile] } });

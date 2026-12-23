@@ -17,18 +17,8 @@ export const App: React.FC = () => {
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (typeof mainRef.current?.scrollTo === 'function') {
-      mainRef.current.scrollTo({ top: 0 });
-    } else if (mainRef.current) {
-      mainRef.current.scrollTop = 0;
-    }
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      try {
-        window.scrollTo({ top: 0 });
-      } catch {
-        // Ignore jsdom unimplemented scrollTo
-      }
-    }
+    mainRef.current!.scrollTop = 0;
+    window.scrollTo({ top: 0 });
   }, [activeView]);
 
   const renderActiveView = () => {

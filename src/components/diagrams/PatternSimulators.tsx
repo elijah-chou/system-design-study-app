@@ -540,7 +540,7 @@ const CircuitBreakerLab: React.FC = () => {
         <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
           <div>
             Peak Simultaneous Server Load:{' '}
-            <span className={`font-mono font-bold ${maxBucketLoad >= 15 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            <span className={`font-mono font-bold ${jitterMode === 'none' ? 'text-rose-400' : 'text-emerald-400'}`}>
               {maxBucketLoad} reqs/tick
             </span>{' '}
             {jitterMode === 'none'
@@ -984,10 +984,9 @@ const ConsistentHashingLab: React.FC = () => {
 
   // Map each key to its clockwise owner on the ring
   const keyPlacements = useMemo(() => {
-    if (ringTokens.length === 0) return [];
     return keys.map((key) => {
       const keyAngle = hashAngle(`key:${key}`);
-      // First vnode with angle >= keyAngle, or wrap around toringTokens[0]
+      // First vnode with angle >= keyAngle, or wrap around to ringTokens[0]
       const owner =
         ringTokens.find((t) => t.angle >= keyAngle) ?? ringTokens[0];
       return {
@@ -1002,9 +1001,6 @@ const ConsistentHashingLab: React.FC = () => {
 
   // Calculate what happens if the last active node crashes (Consistent Hashing vs Modulo hash % N)
   const migrationStats = useMemo(() => {
-    if (activeNodes.length <= 1) {
-      return { consistentRemappedPct: 0, moduloRemappedPct: 0, droppedNode: 'N/A' };
-    }
     const survivingNodes = activeNodes.slice(0, activeNodes.length - 1);
     const droppedNode = activeNodes[activeNodes.length - 1].id;
 
@@ -1044,13 +1040,11 @@ const ConsistentHashingLab: React.FC = () => {
   }, [activeNodes, vnodeCount, keys, ringTokens]);
 
   const addPhysicalNode = () => {
-    if (activeNodes.length >= NODE_PALETTE.length) return;
-    setActiveNodes(NODE_PALETTE.slice(0, activeNodes.length + 1));
+    setActiveNodes(NODE_PALETTE.slice(0, Math.min(NODE_PALETTE.length, activeNodes.length + 1)));
   };
 
   const removePhysicalNode = () => {
-    if (activeNodes.length <= 2) return;
-    setActiveNodes(activeNodes.slice(0, activeNodes.length - 1));
+    setActiveNodes(activeNodes.slice(0, Math.max(2, activeNodes.length - 1)));
   };
 
   const handleAddKey = (e: React.FormEvent) => {

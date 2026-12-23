@@ -74,11 +74,16 @@ describe('StudyContext', () => {
 
   it('navigates and records reviews and quizzes', () => {
     const { result } = renderHook(() => useStudy(), { wrapper });
+    act(() => result.current.navigateToItem('dashboard'));
+    expect(result.current.selectedItemId).toBeNull();
     act(() => result.current.navigateToItem('patterns', 'abc'));
     expect(result.current.activeView).toBe('patterns');
     expect(result.current.selectedItemId).toBe('abc');
     act(() => {
       result.current.recordFlashcardReview('c1', 'good');
+      result.current.recordFlashcardReview('c1', 'easy');
+      result.current.recordFlashcardReview('c1', 'hard');
+      result.current.recordFlashcardReview('c1', 'again');
       result.current.recordQuizResult(3, 5, 'mixed');
     });
     expect(result.current.flashcardScores.c1).toBeDefined();
@@ -213,17 +218,54 @@ describe('StudyContext', () => {
         JSON.stringify({
           mastery: { good: 'mastered', invalid: 'bogus-status' },
           bookmarks: ['a', 42, 'a'],
+          notes: { good: 'valid note', bad: 123 },
           flashcardScores: {
             c1: { box: 99, lastReviewed: '2026-01-01T00:00:00.000Z' },
             c2: { box: -5 },
+            c3: { box: 'invalid' },
           },
+          rubricChecks: {
+            'url-shortener': ['r1', 99, 'r1'],
+            badCase: 'not-an-array',
+          },
+          installedPacks: ['pack-1', 123, 'pack-1'],
         })
       );
     });
     expect(ok).toBe(true);
     expect(result.current.mastery).toEqual({ good: 'mastered' });
     expect(result.current.bookmarks).toEqual(['a']);
+    expect(result.current.notes).toEqual({ good: 'valid note' });
     expect(result.current.flashcardScores.c1.box).toBe(5);
     expect(result.current.flashcardScores.c2.box).toBe(1);
+    expect(result.current.flashcardScores.c3).toBeUndefined();
+    expect(result.current.rubricChecks).toEqual({ 'url-shortener': ['r1'] });
+    expect(result.current.installedPacks).toEqual(['pack-1']);
+
+    // Non-array bookmarks in imported backup defaults cleanly to []
+    act(() => {
+      ok = result.current.importStudyData(JSON.stringify({ mastery: {}, bookmarks: 'invalid' }));
+    });
+    expect(ok).toBe(true);
+    expect(result.current.bookmarks).toEqual([]);
+  });
+
+  it('handles non-object localStorage JSON and content packs with missing optional arrays', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([1, 2, 3]));
+    const { result } = renderHook(() => useStudy(), { wrapper });
+    expect(result.current.mastery).toEqual({});
+
+    let res!: { addedTopics: number; addedCards: number };
+    act(() => {
+      res = result.current.installContentPack({
+        packId: 'empty-pack',
+        title: 'Empty',
+        version: '1.0.0',
+        publishedAt: '2026-01-01',
+        description: 'Empty arrays omitted',
+      } as unknown as ContentPack);
+    });
+    expect(res).toEqual({ addedTopics: 0, addedCards: 0 });
+    expect(result.current.installedPacks).toContain('empty-pack');
   });
 });

@@ -238,7 +238,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (rating === 'again') nextBox = 1;
       else if (rating === 'hard') nextBox = Math.max(1, current);
       else if (rating === 'good') nextBox = Math.min(5, current + 1);
-      else if (rating === 'easy') nextBox = Math.min(5, current + 2);
+      else nextBox = Math.min(5, current + 2);
 
       return {
         ...prev,

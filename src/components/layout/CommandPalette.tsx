@@ -69,7 +69,7 @@ export const CommandPalette: React.FC = () => {
         title: item.title,
         category: item.category,
         summary: item.summary,
-        tags: item.tags || [],
+        tags: item.tags,
         difficulty: item.difficulty,
         view: 'patterns',
         moduleLabel: 'GoF Pattern',
@@ -82,7 +82,7 @@ export const CommandPalette: React.FC = () => {
         title: item.title,
         category: item.category,
         summary: item.summary,
-        tags: item.tags || [],
+        tags: item.tags,
         difficulty: item.difficulty,
         view: 'patterns',
         moduleLabel: 'Distributed Pattern',
@@ -95,7 +95,7 @@ export const CommandPalette: React.FC = () => {
         title: item.title,
         category: item.category,
         summary: item.summary,
-        tags: item.tags || [],
+        tags: item.tags,
         difficulty: item.difficulty,
         view: 'tradeoffs',
         moduleLabel: 'System Trade-Off',
@@ -108,7 +108,7 @@ export const CommandPalette: React.FC = () => {
         title: item.title,
         category: item.category,
         summary: item.summary,
-        tags: item.tags || [],
+        tags: item.tags,
         difficulty: item.difficulty,
         view: 'matrices',
         moduleLabel: 'Comparison Matrix',
@@ -121,7 +121,7 @@ export const CommandPalette: React.FC = () => {
         title: item.title,
         category: item.category,
         summary: item.summary,
-        tags: item.tags || [],
+        tags: item.tags,
         difficulty: item.difficulty,
         view: 'cases',
         moduleLabel: 'Case Study',
@@ -204,17 +204,15 @@ export const CommandPalette: React.FC = () => {
         container.querySelectorAll<HTMLElement>(
           'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
         )
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusable.length > 0) {
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
       return;
     }

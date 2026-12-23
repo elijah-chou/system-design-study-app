@@ -42,7 +42,7 @@ export const Navbar: React.FC = () => {
     const total = allIds.length;
     const masteredCount = allIds.filter((id) => mastery[id] === 'mastered').length;
     const learningCount = allIds.filter((id) => mastery[id] === 'learning').length;
-    const pct = total > 0 ? Math.round((masteredCount / total) * 100) : 0;
+    const pct = Math.round((masteredCount / total) * 100);
 
     return { total, masteredCount, learningCount, pct };
   }, [mastery]);

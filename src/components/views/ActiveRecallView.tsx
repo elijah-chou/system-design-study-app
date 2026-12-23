@@ -178,14 +178,14 @@ export const ActiveRecallView: React.FC = () => {
 
   const handleGradeCard = useCallback(
     (rating: 'again' | 'hard' | 'good' | 'easy') => {
-      if (!currentCard) return;
-      const currentBox = flashcardScores[currentCard.id]?.box ?? 1;
+      const card = currentCard!;
+      const currentBox = flashcardScores[card.id]?.box ?? 1;
       const nextBox = computeNextLeitnerBox(currentBox, rating);
       const staysInFilter =
         boxFilter === 'all' ||
         (boxFilter === 'due' ? nextBox <= 2 : nextBox >= 4);
 
-      recordFlashcardReview(currentCard.id, rating);
+      recordFlashcardReview(card.id, rating);
       setIsFlipped(false);
       if (staysInFilter) {
         setCurrentIndex(
@@ -205,10 +205,8 @@ export const ActiveRecallView: React.FC = () => {
     return QUIZ_QUESTIONS.filter((q) => q.category === quizFilter);
   }, [quizFilter]);
 
-  const currentQuestion = filteredQuestions[quizIndex] ?? filteredQuestions[0] ?? null;
-  const currentSelectedOption = currentQuestion
-    ? selectedAnswers[currentQuestion.id]
-    : undefined;
+  const currentQuestion = filteredQuestions[quizIndex];
+  const currentSelectedOption = selectedAnswers[currentQuestion.id];
 
   const answeredCount = useMemo(
     () => filteredQuestions.filter((q) => selectedAnswers[q.id] !== undefined).length,
@@ -295,9 +293,7 @@ export const ActiveRecallView: React.FC = () => {
       } else if (activeTab === 'quiz' && currentQuestion) {
         if (['1', '2', '3', '4'].includes(e.key)) {
           const idx = parseInt(e.key, 10) - 1;
-          if (idx < currentQuestion.options.length) {
-            handleSelectOption(idx);
-          }
+          handleSelectOption(idx);
         } else if (e.key === 'ArrowRight') {
           setQuizIndex((prev) => Math.min(filteredQuestions.length - 1, prev + 1));
         } else if (e.key === 'ArrowLeft') {
@@ -632,7 +628,7 @@ export const ActiveRecallView: React.FC = () => {
                     </span>
                     <span
                       className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
-                        DIFFICULTY_BADGE[currentCard.difficulty] || DIFFICULTY_BADGE.Intermediate
+                        DIFFICULTY_BADGE[currentCard.difficulty]
                       }`}
                     >
                       {currentCard.difficulty}

@@ -99,8 +99,8 @@ export const DashboardView: React.FC = () => {
       else if (st === 'learning') learningCount++;
     });
     const unstartedCount = total - masteredCount - learningCount;
-    const masteredPct = total > 0 ? Math.round((masteredCount / total) * 100) : 0;
-    const learningPct = total > 0 ? Math.round((learningCount / total) * 100) : 0;
+    const masteredPct = Math.round((masteredCount / total) * 100);
+    const learningPct = Math.round((learningCount / total) * 100);
 
     return {
       total,
@@ -117,7 +117,7 @@ export const DashboardView: React.FC = () => {
       const total = items.length;
       const masteredCount = items.filter((i) => mastery[i.id] === 'mastered').length;
       const learningCount = items.filter((i) => mastery[i.id] === 'learning').length;
-      const pct = total > 0 ? Math.round((masteredCount / total) * 100) : 0;
+      const pct = Math.round((masteredCount / total) * 100);
       return { total, masteredCount, learningCount, pct };
     };
 
@@ -188,7 +188,6 @@ export const DashboardView: React.FC = () => {
   const recommendedItem = useMemo(() => {
     const candidates = allItems.filter((item) => mastery[item.id] !== 'mastered');
     const pool = candidates.length > 0 ? candidates : allItems;
-    if (pool.length === 0) return null;
     const idx = recommendationSeed % pool.length;
     return pool[idx];
   }, [allItems, mastery, recommendationSeed]);
@@ -209,7 +208,7 @@ export const DashboardView: React.FC = () => {
     });
     const totalCards = activeCardIds.size;
     const reviewedIds = Object.keys(flashcardScores).filter((id) => activeCardIds.has(id));
-    const masteredCards = reviewedIds.filter((id) => (flashcardScores[id]?.box ?? 1) >= 4).length;
+    const masteredCards = reviewedIds.filter((id) => flashcardScores[id].box >= 4).length;
     const avgQuizPct =
       quizHistory.length > 0
         ? Math.round(

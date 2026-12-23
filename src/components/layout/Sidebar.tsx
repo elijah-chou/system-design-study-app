@@ -96,7 +96,7 @@ export const Sidebar: React.FC = () => {
     const customIds = customTopics.map((t) => t.id);
     const allIds = [...patternIds, ...tradeoffIds, ...matrixIds, ...caseIds, ...customIds];
     const masteredCount = allIds.filter((id) => mastery[id] === 'mastered').length;
-    const pct = allIds.length > 0 ? Math.round((masteredCount / allIds.length) * 100) : 0;
+    const pct = Math.round((masteredCount / allIds.length) * 100);
 
     const list: NavModule[] = [
       {

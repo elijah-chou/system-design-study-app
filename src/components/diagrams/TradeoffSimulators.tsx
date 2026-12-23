@@ -798,7 +798,7 @@ const ReplicationQuorumSimulator: React.FC = () => {
   const maxWriteFailuresTolerated = nReplicas - safeW;
   const maxReadFailuresTolerated = nReplicas - safeR;
 
-  const applyPreset = (n: number, w: number, r: number, sloppy = false) => {
+  const applyPreset = (n: number, w: number, r: number, sloppy: boolean) => {
     setNReplicas(n);
     setWQuorum(w);
     setRQuorum(r);

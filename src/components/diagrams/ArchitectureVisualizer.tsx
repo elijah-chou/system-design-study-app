@@ -125,10 +125,7 @@ export const ArchitectureVisualizer: React.FC<ArchitectureVisualizerProps> = ({ 
     if (flowMode === 'all') return true;
     if (flowMode === 'read') return edge.pathType === 'read' || edge.pathType === 'both';
     if (flowMode === 'write') return edge.pathType === 'write' || edge.pathType === 'both' || edge.pathType === 'async';
-    if (flowMode === 'outage') {
-      return edge.from === activeNode?.id || edge.to === activeNode?.id;
-    }
-    return true;
+    return edge.from === activeNode?.id || edge.to === activeNode?.id;
   };
 
   const getEdgeColor = (edge: ArchitectureEdge): string => {

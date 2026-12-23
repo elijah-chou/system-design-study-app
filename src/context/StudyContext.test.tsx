@@ -134,4 +134,96 @@ describe('StudyContext', () => {
     });
     expect(ok).toBe(false);
   });
+
+  it('cleans up orphaned mastery, bookmarks, notes, and flashcard scores on custom item deletion', () => {
+    const { result } = renderHook(() => useStudy(), { wrapper });
+    act(() => {
+      result.current.installContentPack(pack);
+    });
+    const topicId = result.current.customTopics[0].id;
+    const cardId = result.current.customFlashcards[0].id;
+
+    act(() => {
+      result.current.navigateToItem('studio', topicId);
+      result.current.setItemMastery(topicId, 'mastered');
+      result.current.toggleBookmark(topicId);
+      result.current.setItemNote(topicId, 'custom note');
+      result.current.recordFlashcardReview(cardId, 'good');
+    });
+
+    expect(result.current.bookmarks).toContain(topicId);
+    expect(result.current.mastery[topicId]).toBe('mastered');
+    expect(result.current.notes[topicId]).toBe('custom note');
+    expect(result.current.flashcardScores[cardId]).toBeDefined();
+
+    act(() => {
+      result.current.deleteCustomTopic(topicId);
+      result.current.deleteCustomFlashcard(cardId);
+    });
+
+    expect(result.current.bookmarks).not.toContain(topicId);
+    expect(result.current.mastery[topicId]).toBeUndefined();
+    expect(result.current.notes[topicId]).toBeUndefined();
+    expect(result.current.selectedItemId).toBeNull();
+    expect(result.current.flashcardScores[cardId]).toBeUndefined();
+  });
+
+  it('persists rubricChecks to localStorage and supports clearing per case', () => {
+    const { result, unmount } = renderHook(() => useStudy(), { wrapper });
+    act(() => {
+      result.current.toggleRubricCheck('url-shortener', 'rubric-1');
+      result.current.toggleRubricCheck('url-shortener', 'rubric-2');
+    });
+    expect(result.current.rubricChecks['url-shortener']).toEqual(['rubric-1', 'rubric-2']);
+    unmount();
+
+    const rehydrated = renderHook(() => useStudy(), { wrapper });
+    expect(rehydrated.result.current.rubricChecks['url-shortener']).toEqual(['rubric-1', 'rubric-2']);
+
+    act(() => {
+      rehydrated.result.current.toggleRubricCheck('url-shortener', 'rubric-1');
+    });
+    expect(rehydrated.result.current.rubricChecks['url-shortener']).toEqual(['rubric-2']);
+
+    act(() => {
+      rehydrated.result.current.clearRubricChecks('url-shortener');
+    });
+    expect(rehydrated.result.current.rubricChecks['url-shortener']).toEqual([]);
+  });
+
+  it('rejects non-backup JSON payloads and sanitizes imported values', () => {
+    const { result } = renderHook(() => useStudy(), { wrapper });
+    act(() => result.current.setItemMastery('keep-me', 'mastered'));
+
+    let ok = true;
+    act(() => {
+      ok = result.current.importStudyData('[1, 2, 3]');
+    });
+    expect(ok).toBe(false);
+    expect(result.current.mastery['keep-me']).toBe('mastered');
+
+    act(() => {
+      ok = result.current.importStudyData(JSON.stringify({ unrelated: true }));
+    });
+    expect(ok).toBe(false);
+    expect(result.current.mastery['keep-me']).toBe('mastered');
+
+    act(() => {
+      ok = result.current.importStudyData(
+        JSON.stringify({
+          mastery: { good: 'mastered', invalid: 'bogus-status' },
+          bookmarks: ['a', 42, 'a'],
+          flashcardScores: {
+            c1: { box: 99, lastReviewed: '2026-01-01T00:00:00.000Z' },
+            c2: { box: -5 },
+          },
+        })
+      );
+    });
+    expect(ok).toBe(true);
+    expect(result.current.mastery).toEqual({ good: 'mastered' });
+    expect(result.current.bookmarks).toEqual(['a']);
+    expect(result.current.flashcardScores.c1.box).toBe(5);
+    expect(result.current.flashcardScores.c2.box).toBe(1);
+  });
 });

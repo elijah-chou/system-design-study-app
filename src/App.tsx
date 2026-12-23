@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useStudy } from './context/StudyContext';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
@@ -12,7 +12,16 @@ import { ActiveRecallView } from './components/views/ActiveRecallView';
 import { ContentStudioView } from './components/views/ContentStudioView';
 
 export const App: React.FC = () => {
-  const { activeView } = useStudy();
+  const { activeView, selectedItemId } = useStudy();
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (typeof mainRef.current?.scrollTo === 'function') {
+      mainRef.current.scrollTo({ top: 0 });
+    } else if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activeView, selectedItemId]);
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -38,9 +47,9 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 bg-grid-pattern">
       <Navbar />
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative">
         <Sidebar />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0">
           {renderActiveView()}
         </main>
       </div>

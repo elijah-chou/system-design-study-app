@@ -176,4 +176,80 @@ describe('CommandPalette Component', () => {
     });
     expect(ctxRef!.isCommandPaletteOpen).toBe(false);
   });
+
+  it('resets active module filter when reopened and exposes listbox/option ARIA attributes', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <CommandPalette />
+      </StudyProvider>
+    );
+
+    act(() => {
+      ctxRef!.setCommandPaletteOpen(true);
+    });
+
+    expect(screen.getByRole('listbox')).toBeDefined();
+    const initialOptions = screen.getAllByRole('option');
+    expect(initialOptions[0].getAttribute('aria-selected')).toBe('true');
+
+    // Narrow to Case Studies only
+    const casesPill = screen.getByRole('button', { name: /^Case Studies$/i });
+    act(() => {
+      fireEvent.click(casesPill);
+    });
+    const casesOnlyCount = screen.getAllByRole('option').length;
+    expect(casesOnlyCount).toBeLessThan(initialOptions.length);
+
+    // Close and reopen: filter resets to All
+    act(() => {
+      ctxRef!.setCommandPaletteOpen(false);
+    });
+    act(() => {
+      ctxRef!.setCommandPaletteOpen(true);
+    });
+    expect(screen.getAllByRole('option').length).toBe(initialOptions.length);
+  });
+});
+
+describe('Mobile Navigation Integration', () => {
+  it('toggles mobile navigation drawer from Navbar and closes it on module click', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <Navbar />
+        <Sidebar />
+      </StudyProvider>
+    );
+
+    const openMenuBtn = screen.getByLabelText('Open navigation menu');
+    fireEvent.click(openMenuBtn);
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    expect(screen.getByLabelText('Close navigation menu')).toBeDefined();
+
+    const patternsBtn = screen.getByText('Design & Cloud Patterns').closest('button')!;
+    fireEvent.click(patternsBtn);
+    expect(ctxRef!.activeView).toBe('patterns');
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+    expect(patternsBtn.getAttribute('aria-current')).toBe('page');
+
+    // Reopen and dismiss via backdrop click
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    const backdrop = document.querySelector('[aria-hidden="true"].fixed')!;
+    fireEvent.click(backdrop);
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+  });
 });

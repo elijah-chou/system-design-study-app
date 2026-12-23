@@ -17,11 +17,26 @@ interface PersistedState {
   notes: Record<string, string>;
   flashcardScores: Record<string, FlashcardReview>;
   quizHistory: QuizAttempt[];
+  rubricChecks: Record<string, string[]>;
   customTopics: CustomTopicItem[];
   customFlashcards: CustomFlashcardItem[];
   installedPacks: string[];
   lastContentSync: string;
 }
+
+const VALID_MASTERY_STATUSES = new Set<MasteryStatus>(['unstarted', 'learning', 'mastered']);
+const RECOGNIZED_PERSISTED_KEYS: (keyof PersistedState)[] = [
+  'mastery',
+  'bookmarks',
+  'notes',
+  'flashcardScores',
+  'quizHistory',
+  'rubricChecks',
+  'customTopics',
+  'customFlashcards',
+  'installedPacks',
+  'lastContentSync',
+];
 
 const DEFAULT_PERSISTED_STATE: PersistedState = {
   mastery: {},
@@ -29,6 +44,7 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   notes: {},
   flashcardScores: {},
   quizHistory: [],
+  rubricChecks: {},
   customTopics: [],
   customFlashcards: [],
   installedPacks: [],
@@ -51,6 +67,9 @@ export interface StudyContextType {
   recordFlashcardReview: (id: string, rating: 'again' | 'hard' | 'good' | 'easy') => void;
   quizHistory: QuizAttempt[];
   recordQuizResult: (score: number, total: number, mode: string) => void;
+  rubricChecks: Record<string, string[]>;
+  toggleRubricCheck: (caseId: string, rubricId: string) => void;
+  clearRubricChecks: (caseId: string) => void;
   customTopics: CustomTopicItem[];
   addCustomTopic: (topic: Omit<CustomTopicItem, 'id' | 'createdAt'>) => void;
   deleteCustomTopic: (id: string) => void;
@@ -65,26 +84,94 @@ export interface StudyContextType {
   resetProgress: () => void;
   isCommandPaletteOpen: boolean;
   setCommandPaletteOpen: (open: boolean) => void;
+  isMobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
 }
 
 const StudyContext = createContext<StudyContextType | undefined>(undefined);
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function sanitizePersistedState(
+  parsed: Record<string, unknown>,
+  fallbackSyncDate: string
+): PersistedState {
+  const mastery: Record<string, MasteryStatus> = {};
+  if (isPlainRecord(parsed.mastery)) {
+    for (const [k, v] of Object.entries(parsed.mastery)) {
+      if (typeof v === 'string' && VALID_MASTERY_STATUSES.has(v as MasteryStatus)) {
+        mastery[k] = v as MasteryStatus;
+      }
+    }
+  }
+
+  const bookmarks = Array.isArray(parsed.bookmarks)
+    ? Array.from(new Set(parsed.bookmarks.filter((b): b is string => typeof b === 'string')))
+    : [];
+
+  const notes: Record<string, string> = {};
+  if (isPlainRecord(parsed.notes)) {
+    for (const [k, v] of Object.entries(parsed.notes)) {
+      if (typeof v === 'string') {
+        notes[k] = v;
+      }
+    }
+  }
+
+  const flashcardScores: Record<string, FlashcardReview> = {};
+  if (isPlainRecord(parsed.flashcardScores)) {
+    for (const [k, v] of Object.entries(parsed.flashcardScores)) {
+      if (isPlainRecord(v) && typeof v.box === 'number' && Number.isFinite(v.box)) {
+        flashcardScores[k] = {
+          box: Math.max(1, Math.min(5, Math.round(v.box))),
+          lastReviewed:
+            typeof v.lastReviewed === 'string' ? v.lastReviewed : new Date().toISOString(),
+        };
+      }
+    }
+  }
+
+  const rubricChecks: Record<string, string[]> = {};
+  if (isPlainRecord(parsed.rubricChecks)) {
+    for (const [caseId, ids] of Object.entries(parsed.rubricChecks)) {
+      if (Array.isArray(ids)) {
+        rubricChecks[caseId] = Array.from(
+          new Set(ids.filter((item): item is string => typeof item === 'string'))
+        );
+      }
+    }
+  }
+
+  return {
+    mastery,
+    bookmarks,
+    notes,
+    flashcardScores,
+    quizHistory: Array.isArray(parsed.quizHistory) ? (parsed.quizHistory as QuizAttempt[]) : [],
+    rubricChecks,
+    customTopics: Array.isArray(parsed.customTopics)
+      ? (parsed.customTopics as CustomTopicItem[])
+      : [],
+    customFlashcards: Array.isArray(parsed.customFlashcards)
+      ? (parsed.customFlashcards as CustomFlashcardItem[])
+      : [],
+    installedPacks: Array.isArray(parsed.installedPacks)
+      ? Array.from(new Set(parsed.installedPacks.filter((p): p is string => typeof p === 'string')))
+      : [],
+    lastContentSync:
+      typeof parsed.lastContentSync === 'string' ? parsed.lastContentSync : fallbackSyncDate,
+  };
+}
 
 function loadPersistedState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PERSISTED_STATE;
-    const parsed = JSON.parse(raw);
-    return {
-      mastery: parsed.mastery && typeof parsed.mastery === 'object' ? parsed.mastery : {},
-      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
-      notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-      flashcardScores: parsed.flashcardScores && typeof parsed.flashcardScores === 'object' ? parsed.flashcardScores : {},
-      quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : [],
-      customTopics: Array.isArray(parsed.customTopics) ? parsed.customTopics : [],
-      customFlashcards: Array.isArray(parsed.customFlashcards) ? parsed.customFlashcards : [],
-      installedPacks: Array.isArray(parsed.installedPacks) ? parsed.installedPacks : [],
-      lastContentSync: typeof parsed.lastContentSync === 'string' ? parsed.lastContentSync : '2026-11-11',
-    };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainRecord(parsed)) return DEFAULT_PERSISTED_STATE;
+    return sanitizePersistedState(parsed, '2026-11-11');
   } catch {
     return DEFAULT_PERSISTED_STATE;
   }
@@ -94,6 +181,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [activeView, setActiveView] = useState<ViewId>('dashboard');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isCommandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
+  const [isMobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
 
   const [persisted, setPersisted] = useState<PersistedState>(() => loadPersistedState());
 
@@ -108,6 +196,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const navigateToItem = useCallback((view: ViewId, itemId?: string | null) => {
     setActiveView(view);
     setSelectedItemId(itemId ?? null);
+    setMobileNavOpen(false);
   }, []);
 
   const setItemMastery = useCallback((id: string, status: MasteryStatus) => {
@@ -179,6 +268,30 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   }, []);
 
+  const toggleRubricCheck = useCallback((caseId: string, rubricId: string) => {
+    setPersisted((prev) => {
+      const current = prev.rubricChecks[caseId] ?? [];
+      const exists = current.includes(rubricId);
+      return {
+        ...prev,
+        rubricChecks: {
+          ...prev.rubricChecks,
+          [caseId]: exists ? current.filter((id) => id !== rubricId) : [...current, rubricId],
+        },
+      };
+    });
+  }, []);
+
+  const clearRubricChecks = useCallback((caseId: string) => {
+    setPersisted((prev) => ({
+      ...prev,
+      rubricChecks: {
+        ...prev.rubricChecks,
+        [caseId]: [],
+      },
+    }));
+  }, []);
+
   const addCustomTopic = useCallback((topic: Omit<CustomTopicItem, 'id' | 'createdAt'>) => {
     const newTopic: CustomTopicItem = {
       ...topic,
@@ -193,10 +306,20 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const deleteCustomTopic = useCallback((id: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      customTopics: prev.customTopics.filter((t) => t.id !== id),
-    }));
+    setPersisted((prev) => {
+      const nextMastery = { ...prev.mastery };
+      delete nextMastery[id];
+      const nextNotes = { ...prev.notes };
+      delete nextNotes[id];
+      return {
+        ...prev,
+        customTopics: prev.customTopics.filter((t) => t.id !== id),
+        mastery: nextMastery,
+        bookmarks: prev.bookmarks.filter((b) => b !== id),
+        notes: nextNotes,
+      };
+    });
+    setSelectedItemId((current) => (current === id ? null : current));
   }, []);
 
   const addCustomFlashcard = useCallback((card: Omit<CustomFlashcardItem, 'id'>) => {
@@ -213,10 +336,15 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const deleteCustomFlashcard = useCallback((id: string) => {
-    setPersisted((prev) => ({
-      ...prev,
-      customFlashcards: prev.customFlashcards.filter((c) => c.id !== id),
-    }));
+    setPersisted((prev) => {
+      const nextScores = { ...prev.flashcardScores };
+      delete nextScores[id];
+      return {
+        ...prev,
+        customFlashcards: prev.customFlashcards.filter((c) => c.id !== id),
+        flashcardScores: nextScores,
+      };
+    });
   }, []);
 
   const installContentPack = useCallback((pack: ContentPack): { addedTopics: number; addedCards: number } => {
@@ -262,19 +390,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const importStudyData = useCallback((json: string): boolean => {
     try {
-      const parsed = JSON.parse(json);
-      if (!parsed || typeof parsed !== 'object') return false;
-      setPersisted({
-        mastery: parsed.mastery && typeof parsed.mastery === 'object' ? parsed.mastery : {},
-        bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
-        notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-        flashcardScores: parsed.flashcardScores && typeof parsed.flashcardScores === 'object' ? parsed.flashcardScores : {},
-        quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : [],
-        customTopics: Array.isArray(parsed.customTopics) ? parsed.customTopics : [],
-        customFlashcards: Array.isArray(parsed.customFlashcards) ? parsed.customFlashcards : [],
-        installedPacks: Array.isArray(parsed.installedPacks) ? parsed.installedPacks : [],
-        lastContentSync: typeof parsed.lastContentSync === 'string' ? parsed.lastContentSync : new Date().toISOString().slice(0, 10),
-      });
+      const parsed: unknown = JSON.parse(json);
+      if (!isPlainRecord(parsed)) return false;
+      const hasRecognizedKey = RECOGNIZED_PERSISTED_KEYS.some((key) => key in parsed);
+      if (!hasRecognizedKey) return false;
+      setPersisted(sanitizePersistedState(parsed, new Date().toISOString().slice(0, 10)));
       return true;
     } catch {
       return false;
@@ -304,6 +424,9 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recordFlashcardReview,
         quizHistory: persisted.quizHistory,
         recordQuizResult,
+        rubricChecks: persisted.rubricChecks,
+        toggleRubricCheck,
+        clearRubricChecks,
         customTopics: persisted.customTopics,
         addCustomTopic,
         deleteCustomTopic,
@@ -318,6 +441,8 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         resetProgress,
         isCommandPaletteOpen,
         setCommandPaletteOpen,
+        isMobileNavOpen,
+        setMobileNavOpen,
       }}
     >
       {children}

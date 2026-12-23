@@ -9,6 +9,8 @@ import {
   Sparkles,
   RotateCcw,
   PackagePlus,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import { SOFTWARE_PATTERNS } from '../../data/softwarePatterns';
@@ -25,6 +27,8 @@ export const Navbar: React.FC = () => {
     setCommandPaletteOpen,
     setActiveView,
     resetProgress,
+    isMobileNavOpen,
+    setMobileNavOpen,
   } = useStudy();
 
   const stats = useMemo(() => {
@@ -46,9 +50,24 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-30 h-16 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-4">
       {/* Brand identity */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <button
-          onClick={() => setActiveView('dashboard')}
+          type="button"
+          onClick={() => setMobileNavOpen(!isMobileNavOpen)}
+          className="lg:hidden p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+          title={isMobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-label={isMobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={isMobileNavOpen}
+        >
+          {isMobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView('dashboard');
+            setMobileNavOpen(false);
+          }}
           className="flex items-center gap-3 text-left group cursor-pointer"
         >
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 p-0.5 shadow-lg shadow-indigo-500/20 group-hover:shadow-indigo-500/40 transition-all">

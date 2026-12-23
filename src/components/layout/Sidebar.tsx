@@ -33,7 +33,16 @@ interface NavModule {
 }
 
 export const Sidebar: React.FC = () => {
-  const { activeView, setActiveView, mastery, customTopics, customFlashcards, installedPacks } = useStudy();
+  const {
+    activeView,
+    setActiveView,
+    mastery,
+    customTopics,
+    customFlashcards,
+    installedPacks,
+    isMobileNavOpen,
+    setMobileNavOpen,
+  } = useStudy();
   const [collapsed, setCollapsed] = useState(false);
 
   const modules: NavModule[] = useMemo(() => {
@@ -117,118 +126,135 @@ export const Sidebar: React.FC = () => {
   }, [customTopics, customFlashcards, installedPacks]);
 
   return (
-    <aside
-      className={`${
-        collapsed ? 'w-18' : 'w-68'
-      } shrink-0 border-r border-slate-800/80 bg-slate-950/75 flex flex-col justify-between transition-all duration-200 select-none`}
-    >
-      {/* Navigation items */}
-      <div className="p-3 space-y-1.5">
-        <div className="flex items-center justify-between px-2 py-1.5 mb-1">
-          {!collapsed && (
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-              Curriculum Modules
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors cursor-pointer ml-auto"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {modules.map((mod) => {
-          const Icon = mod.icon;
-          const isActive = activeView === mod.id;
-          const masteredCount = mod.itemIds.filter((id) => mastery[id] === 'mastered').length;
-          const totalCount = mod.itemIds.length;
-
-          return (
+    <>
+      {isMobileNavOpen && (
+        <div
+          className="fixed inset-0 top-16 z-30 bg-slate-950/70 backdrop-blur-xs lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        aria-label="Curriculum Navigation"
+        className={`${
+          collapsed ? 'lg:w-18 w-68' : 'w-68'
+        } fixed lg:static inset-y-0 top-16 lg:top-0 left-0 z-40 lg:z-auto shrink-0 border-r border-slate-800/80 bg-slate-950/95 lg:bg-slate-950/75 flex flex-col justify-between transition-all duration-200 select-none overflow-y-auto ${
+          isMobileNavOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Navigation items */}
+        <div className="p-3 space-y-1.5">
+          <div className="flex items-center justify-between px-2 py-1.5 mb-1">
+            {!collapsed && (
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                Curriculum Modules
+              </span>
+            )}
             <button
-              key={mod.id}
-              onClick={() => setActiveView(mod.id)}
-              title={collapsed ? `${mod.label} — ${mod.subtitle}` : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer group ${
-                isActive
-                  ? 'bg-indigo-500/15 text-white border border-indigo-500/40 shadow-sm shadow-indigo-500/10'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/70 border border-transparent'
-              }`}
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors cursor-pointer ml-auto"
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <div
-                className={`p-2 rounded-lg shrink-0 transition-colors ${
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {modules.map((mod) => {
+            const Icon = mod.icon;
+            const isActive = activeView === mod.id;
+            const masteredCount = mod.itemIds.filter((id) => mastery[id] === 'mastered').length;
+            const totalCount = mod.itemIds.length;
+
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => {
+                  setActiveView(mod.id);
+                  setMobileNavOpen(false);
+                }}
+                title={collapsed ? `${mod.label} — ${mod.subtitle}` : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer group ${
                   isActive
-                    ? 'bg-indigo-500/20 text-indigo-300'
-                    : 'bg-slate-900/90 text-slate-400 group-hover:text-slate-200'
+                    ? 'bg-indigo-500/15 text-white border border-indigo-500/40 shadow-sm shadow-indigo-500/10'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/70 border border-transparent'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-300' : mod.accentColor}`} />
-              </div>
-
-              {!collapsed && (
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-medium truncate">{mod.label}</span>
-                    {mod.badgeText ? (
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 shrink-0">
-                        {mod.badgeText}
-                      </span>
-                    ) : totalCount > 0 && mod.id !== 'dashboard' ? (
-                      <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
-                          masteredCount === totalCount
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-slate-900 text-slate-400 border border-slate-800'
-                        }`}
-                      >
-                        {masteredCount}/{totalCount}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
+                <div
+                  className={`p-2 rounded-lg shrink-0 transition-colors ${
+                    isActive
+                      ? 'bg-indigo-500/20 text-indigo-300'
+                      : 'bg-slate-900/90 text-slate-400 group-hover:text-slate-200'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-300' : mod.accentColor}`} />
                 </div>
-              )}
-            </button>
-          );
-        })}
-      </div>
 
-      {/* Bottom Keyboard Shortcuts / Local-First Status Card */}
-      {!collapsed && (
-        <div className="p-3 m-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <Terminal className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Keyboard-First Controls</span>
-          </div>
-          <div className="space-y-1.5 text-[11px] text-slate-400">
-            <div className="flex items-center justify-between">
-              <span>Command Palette</span>
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
-                Ctrl+K
-              </kbd>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Flip Flashcard</span>
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
-                Space
-              </kbd>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Grade Recall</span>
-              <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
-                1 - 4
-              </kbd>
-            </div>
-          </div>
-          <div className="pt-2 border-t border-slate-800/80 flex items-center gap-1.5 text-[10px] text-emerald-400/90 font-mono">
-            <Sparkles className="w-3 h-3 shrink-0" />
-            <span>Local-First Persistence Active</span>
-          </div>
+                {!collapsed && (
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-sm font-medium truncate">{mod.label}</span>
+                      {mod.badgeText ? (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 shrink-0">
+                          {mod.badgeText}
+                        </span>
+                      ) : totalCount > 0 && mod.id !== 'dashboard' ? (
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                            masteredCount === totalCount
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              : 'bg-slate-900 text-slate-400 border border-slate-800'
+                          }`}
+                        >
+                          {masteredCount}/{totalCount}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{mod.subtitle}</p>
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
-      )}
-    </aside>
+
+        {/* Bottom Keyboard Shortcuts / Local-First Status Card */}
+        {!collapsed && (
+          <div className="p-3 m-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+              <Terminal className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Keyboard-First Controls</span>
+            </div>
+            <div className="space-y-1.5 text-[11px] text-slate-400">
+              <div className="flex items-center justify-between">
+                <span>Command Palette</span>
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
+                  Ctrl+K
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Flip Flashcard</span>
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
+                  Space
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Grade Recall</span>
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] bg-slate-950 border border-slate-800 rounded text-slate-300">
+                  1 - 4
+                </kbd>
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-800/80 flex items-center gap-1.5 text-[10px] text-emerald-400/90 font-mono">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>Local-First Persistence Active</span>
+            </div>
+          </div>
+        )}
+      </aside>
+    </>
   );
 };

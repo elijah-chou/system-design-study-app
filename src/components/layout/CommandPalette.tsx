@@ -45,6 +45,7 @@ export const CommandPalette: React.FC = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeFilter, setActiveFilter] = useState<'all' | ViewId>('all');
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const allEntries: SearchableEntry[] = useMemo(() => {
     const entries: SearchableEntry[] = [];
@@ -149,6 +150,11 @@ export const CommandPalette: React.FC = () => {
   }, [query, activeFilter]);
 
   useEffect(() => {
+    if (!isCommandPaletteOpen) return;
+    optionRefs.current[selectedIndex]?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedIndex, isCommandPaletteOpen]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -165,6 +171,7 @@ export const CommandPalette: React.FC = () => {
   useEffect(() => {
     if (!isCommandPaletteOpen) return;
     setQuery('');
+    setActiveFilter('all');
     setSelectedIndex(0);
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
@@ -173,6 +180,9 @@ export const CommandPalette: React.FC = () => {
   }, [isCommandPaletteOpen]);
 
   if (!isCommandPaletteOpen) return null;
+
+  const activeEntry = filteredEntries[selectedIndex];
+  const activeOptionId = activeEntry ? `cmd-option-${activeEntry.view}-${activeEntry.id}` : undefined;
 
   const handleSelect = (entry: SearchableEntry) => {
     navigateToItem(entry.view, entry.id);
@@ -232,6 +242,11 @@ export const CommandPalette: React.FC = () => {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-results"
+            aria-activedescendant={activeOptionId}
+            aria-label="Search curriculum topics"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search patterns, CAP/PACELC, Kafka vs RabbitMQ, case studies..."
@@ -281,7 +296,12 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Results List */}
-        <div className="max-h-96 overflow-y-auto p-2 divide-y divide-slate-800/40">
+        <div
+          id="command-palette-results"
+          role="listbox"
+          aria-label="Matching curriculum items"
+          className="max-h-96 overflow-y-auto p-2 divide-y divide-slate-800/40"
+        >
           {filteredEntries.length === 0 ? (
             <div className="py-12 text-center text-slate-500 text-sm">
               No matching architecture patterns, trade-offs, or case studies found for "{query}".
@@ -291,10 +311,18 @@ export const CommandPalette: React.FC = () => {
               const isSelected = idx === selectedIndex;
               const status = mastery[entry.id] || 'unstarted';
               const isBookmarked = bookmarks.includes(entry.id);
+              const optionId = `cmd-option-${entry.view}-${entry.id}`;
 
               return (
                 <button
                   key={`${entry.view}-${entry.id}`}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el;
+                  }}
+                  id={optionId}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => handleSelect(entry)}
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`w-full flex items-start justify-between gap-3 p-3 rounded-xl text-left transition-colors cursor-pointer ${

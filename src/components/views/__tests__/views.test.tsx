@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { StudyProvider, useStudy } from '../../../context/StudyContext';
 import { DashboardView } from '../DashboardView';
 import { PatternsCatalogView } from '../PatternsCatalogView';
@@ -424,21 +424,100 @@ describe('Enhancement Regression & Feature Tests', () => {
     );
 
     expect(screen.getByText(/Related Design Patterns/i)).toBeDefined();
+    const copyBadBtn = screen.getByLabelText('Copy anti-pattern code');
+    await act(async () => {
+      fireEvent.click(copyBadBtn);
+    });
     const copyGoodBtn = screen.getByLabelText('Copy idiomatic pattern code');
     await act(async () => {
       fireEvent.click(copyGoodBtn);
     });
-    expect(copySpy).toHaveBeenCalledTimes(1);
+    expect(copySpy).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Copied')).toBeDefined();
 
-    // Trigger empty search state and reset
+    // Click a related pattern pill to navigate directly to it
+    const relatedSection = screen.getByText(/Related Design Patterns/i).parentElement!;
+    const relatedBtn = relatedSection.querySelector('button')!;
+    fireEvent.click(relatedBtn);
+
+    // Toggle Notes drawer open, edit, and close
+    fireEvent.click(screen.getByRole('button', { name: /Add Note|Edit Study Notes/i }));
+    const noteBox = screen.getByPlaceholderText(/Jot down key talking points/i);
+    fireEvent.change(noteBox, { target: { value: 'Factory note' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
+
+    // Switch to Distributed tab and copy reference snippet
+    fireEvent.click(screen.getByText(/Distributed & Cloud Patterns/i));
+    const copyDistBtn = screen.getByLabelText('Copy reference snippet');
+    await act(async () => {
+      fireEvent.click(copyDistBtn);
+    });
+    expect(copySpy).toHaveBeenCalledTimes(3);
+
+    // Trigger empty search state, use Clear Search button, and Reset Filters
     const searchInput = screen.getByLabelText('Search patterns') as HTMLInputElement;
     fireEvent.change(searchInput, { target: { value: 'zzzz-no-match' } });
     expect(screen.getByText(/No patterns match your current filter criteria/i)).toBeDefined();
+    fireEvent.click(screen.getByLabelText('Clear patterns search'));
+    expect(searchInput.value).toBe('');
+    fireEvent.change(searchInput, { target: { value: 'zzzz-no-match' } });
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters/i }));
     expect(searchInput.value).toBe('');
 
     copySpy.mockRestore();
+  });
+
+  it('DashboardView restores valid and invalid .json backup files, handles clipboard failures, and manages bookmarks', async () => {
+    render(
+      <StudyProvider>
+        <ContextSeeder
+          onInit={(c) => {
+            c.toggleBookmark('cap-pacelc');
+          }}
+        />
+        <DashboardView />
+      </StudyProvider>
+    );
+
+    // Bookmarked Study Queue item renders and can be navigated or removed
+    const removeBookmarkBtn = screen.getByLabelText(/Remove .* from bookmarks/i);
+    fireEvent.click(removeBookmarkBtn);
+
+    // Download backup trigger
+    fireEvent.click(screen.getByRole('button', { name: /Download \.JSON/i }));
+
+    // Clipboard rejection shows error banner gracefully
+    const rejectSpy = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValue(new Error('denied'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy JSON/i }));
+    });
+    expect(screen.getByText(/Could not copy to clipboard/i)).toBeDefined();
+    rejectSpy.mockRestore();
+
+    // Open Import JSON panel and test .JSON file upload (valid & invalid)
+    fireEvent.click(screen.getByRole('button', { name: /Import JSON/i }));
+    const uploadBtn = screen.getByRole('button', { name: /Upload \.JSON/i });
+    fireEvent.click(uploadBtn);
+
+    const fileInput = screen.getByLabelText('Upload backup JSON file') as HTMLInputElement;
+    const validFile = new File(
+      [JSON.stringify({ mastery: { 'cap-pacelc': 'mastered' }, bookmarks: ['cap-pacelc'] })],
+      'backup.json',
+      { type: 'application/json' }
+    );
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/Restored study state from "backup\.json"!/i)).toBeDefined();
+    });
+    expect(JSON.parse(localStorage.getItem('sysdesign_study_state_v1')!).mastery['cap-pacelc']).toBe('mastered');
+
+    const invalidFile = new File(['not-json'], 'bad.json', { type: 'application/json' });
+    fireEvent.change(fileInput, { target: { files: [invalidFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/is not a valid SysDesign Atlas backup JSON/i)).toBeDefined();
+    });
   });
 
   it('CaseStudiesView persists Staff Rubric checks across remounts', () => {
@@ -461,18 +540,28 @@ describe('Enhancement Regression & Feature Tests', () => {
     expect(screen.getByText(/Staff Rubric \(1\/6\)/i)).toBeDefined();
   });
 
-  it('TradeoffsExplorerView and MatrixComparisonView show empty states with clear/reset controls', () => {
+  it('TradeoffsExplorerView and MatrixComparisonView show empty states with clear/reset controls', async () => {
+    const copySpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     const { unmount } = render(
       <StudyProvider>
         <TradeoffsExplorerView />
       </StudyProvider>
     );
 
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy Script/i }));
+    });
+    expect(copySpy).toHaveBeenCalledTimes(1);
+
     const tradeoffSearch = screen.getByLabelText('Filter trade-offs') as HTMLInputElement;
     fireEvent.change(tradeoffSearch, { target: { value: 'zzzz-nonexistent' } });
     expect(screen.getByText(/No trade-off topics match your current filter criteria/i)).toBeDefined();
+    fireEvent.click(screen.getByLabelText('Clear trade-offs search'));
+    expect(tradeoffSearch.value).toBe('');
+    fireEvent.change(tradeoffSearch, { target: { value: 'zzzz-nonexistent' } });
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters/i }));
     expect(tradeoffSearch.value).toBe('');
+    copySpy.mockRestore();
     unmount();
 
     render(
@@ -483,6 +572,9 @@ describe('Enhancement Regression & Feature Tests', () => {
     const matrixSearch = screen.getByLabelText('Filter matrix dimensions') as HTMLInputElement;
     fireEvent.change(matrixSearch, { target: { value: 'zzzz-nonexistent' } });
     expect(screen.getByText(/No matrix dimensions match/i)).toBeDefined();
+    fireEvent.click(screen.getByLabelText('Clear dimension filter'));
+    expect(matrixSearch.value).toBe('');
+    fireEvent.change(matrixSearch, { target: { value: 'zzzz-nonexistent' } });
     fireEvent.click(screen.getByRole('button', { name: /Clear Filter/i }));
     expect(matrixSearch.value).toBe('');
   });

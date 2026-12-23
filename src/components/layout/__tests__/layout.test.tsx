@@ -244,5 +244,12 @@ describe('Mobile Navigation Integration', () => {
     expect(ctxRef!.activeView).toBe('patterns');
     expect(ctxRef!.isMobileNavOpen).toBe(false);
     expect(patternsBtn.getAttribute('aria-current')).toBe('page');
+
+    // Reopen and dismiss via backdrop click
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    const backdrop = document.querySelector('[aria-hidden="true"].fixed')!;
+    fireEvent.click(backdrop);
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
   });
 });

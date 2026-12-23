@@ -208,13 +208,13 @@ export const CaseStudiesView: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
             {(['unstarted', 'learning', 'mastered'] as MasteryStatus[]).map((status) => (
               <button
                 key={status}
                 type="button"
                 onClick={() => setItemMastery(activeCase.id, status)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize flex items-center gap-1.5 border transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize flex items-center gap-1.5 border transition-all cursor-pointer ${
                   currentMastery === status
                     ? status === 'mastered'
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
@@ -240,7 +240,7 @@ export const CaseStudiesView: React.FC = () => {
               onClick={() => toggleBookmark(activeCase.id)}
               title="Toggle Bookmark"
               aria-label={isBookmarked ? 'Remove Bookmark' : 'Bookmark Case Study'}
-              className={`p-2 rounded-lg border transition-colors ${
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                 isBookmarked
                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                   : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -251,8 +251,8 @@ export const CaseStudiesView: React.FC = () => {
           </div>
         </div>
 
-        {/* 6 Case Study Pill Selector */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {/* 6 Case Study Pill Selector — horizontal snap strip on mobile, grid on sm+ */}
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible sm:pb-0">
           {CASE_STUDIES.map((cs) => {
             const isSelected = cs.id === activeCase.id;
             const csMastery = mastery[cs.id] ?? 'unstarted';
@@ -261,7 +261,7 @@ export const CaseStudiesView: React.FC = () => {
                 key={cs.id}
                 type="button"
                 onClick={() => handleSelectCase(cs.id)}
-                className={`text-left p-3 rounded-xl border transition-all flex flex-col justify-between ${
+                className={`min-w-[235px] snap-start shrink-0 sm:min-w-0 text-left p-3 rounded-xl border transition-all flex flex-col justify-between cursor-pointer ${
                   isSelected
                     ? 'bg-indigo-500/15 border-indigo-500/50 shadow-sm'
                     : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/60'
@@ -305,12 +305,12 @@ export const CaseStudiesView: React.FC = () => {
           {/* Timer Readout & Controls */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2">
-              <Timer className={`w-4 h-4 ${timerRunning ? 'text-emerald-400 animate-pulse' : 'text-indigo-400'}`} />
+              <Timer className={`w-4 h-4 shrink-0 ${timerRunning ? 'text-emerald-400 animate-pulse' : 'text-indigo-400'}`} />
               <div>
                 <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
                   45m Mock Interview Clock
                 </div>
-                <div className="flex items-baseline gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="text-xl font-mono font-bold text-slate-100">
                     {formatTimer(secondsLeft)}
                   </span>
@@ -325,7 +325,7 @@ export const CaseStudiesView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTimerRunning((r) => !r)}
-                className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all ${
+                className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
                   timerRunning
                     ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 hover:bg-amber-500/30'
                     : 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
@@ -341,7 +341,7 @@ export const CaseStudiesView: React.FC = () => {
                   setTimerRunning(false);
                   setSecondsLeft(INTERVIEW_TOTAL_SECONDS);
                 }}
-                className="px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 flex items-center gap-1"
+                className="px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 flex items-center gap-1 cursor-pointer"
                 title="Reset 45:00 Timer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -363,7 +363,7 @@ export const CaseStudiesView: React.FC = () => {
                     setActiveStep(phase.recommendedStep);
                   }}
                   title={`Jump timer to ${phase.rangeLabel} & open Step ${phase.recommendedStep}`}
-                  className={`px-2.5 py-1.5 rounded-lg border text-left transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer ${
                     isCurrent
                       ? 'bg-indigo-500/25 border-indigo-400/60 text-slate-100 shadow-sm'
                       : isPassed
@@ -385,7 +385,7 @@ export const CaseStudiesView: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowRubricDrawer((prev) => !prev)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 self-start lg:self-auto transition-all ${
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 self-start lg:self-auto transition-all cursor-pointer ${
               showRubricDrawer
                 ? 'bg-indigo-600 text-white border-indigo-500'
                 : 'bg-slate-950/80 text-indigo-300 border-indigo-500/40 hover:bg-indigo-950/50'
@@ -404,13 +404,13 @@ export const CaseStudiesView: React.FC = () => {
           <div className="mt-4 pt-4 border-t border-slate-800/90 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 Staff+ System Design Self-Evaluation Rubric — Check off signals you articulated out loud (auto-saved):
               </div>
               <button
                 type="button"
                 onClick={() => clearRubricChecks(activeCase.id)}
-                className="text-[11px] text-slate-400 hover:text-slate-200 underline"
+                className="text-[11px] text-slate-400 hover:text-slate-200 underline cursor-pointer"
               >
                 Clear Rubric Checks
               </button>
@@ -425,7 +425,7 @@ export const CaseStudiesView: React.FC = () => {
                     type="button"
                     aria-pressed={isChecked}
                     onClick={() => toggleRubricCheck(activeCase.id, item.id)}
-                    className={`p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                    className={`p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
                       isChecked
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
                         : 'bg-slate-950/70 border-slate-800/80 text-slate-300 hover:border-slate-700'
@@ -451,13 +451,13 @@ export const CaseStudiesView: React.FC = () => {
       </div>
 
       {/* Active Case Study Overview Banner */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-md border ${DIFFICULTY_BADGE[activeCase.difficulty]}`}>
             {activeCase.difficulty}
           </span>
           <span className="text-xs text-slate-400 font-medium">{activeCase.category}</span>
-          <div className="flex flex-wrap gap-1.5 ml-auto">
+          <div className="flex flex-wrap gap-1.5 sm:ml-auto">
             {activeCase.tags.map((tag) => (
               <span
                 key={tag}
@@ -484,7 +484,7 @@ export const CaseStudiesView: React.FC = () => {
               key={step}
               type="button"
               onClick={() => setActiveStep(step)}
-              className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 ${
+              className={`p-3 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
                 activeStep === step
                   ? 'bg-indigo-500/20 border-indigo-500/60 text-slate-100 shadow-sm'
                   : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:text-slate-200 hover:border-slate-700'
@@ -507,7 +507,7 @@ export const CaseStudiesView: React.FC = () => {
           <div className="lg:col-span-5 space-y-4">
             <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
               <h3 className="text-sm font-bold text-emerald-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" /> Functional Requirements
+                <CheckCircle2 className="w-4 h-4 shrink-0" /> Functional Requirements
               </h3>
               <ul className="space-y-2.5">
                 {activeCase.functionalReqs.map((req, i) => (
@@ -521,7 +521,7 @@ export const CaseStudiesView: React.FC = () => {
 
             <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4">
               <h3 className="text-sm font-bold text-amber-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <Gauge className="w-4 h-4" /> Non-Functional &amp; SLA Constraints
+                <Gauge className="w-4 h-4 shrink-0" /> Non-Functional &amp; SLA Constraints
               </h3>
               <ul className="space-y-2.5">
                 {activeCase.nonFunctionalReqs.map((req, i) => (
@@ -535,11 +535,11 @@ export const CaseStudiesView: React.FC = () => {
           </div>
 
           {/* Interactive Back-of-the-Envelope Scale Calculator */}
-          <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-5">
+            <div className="flex flex-wrap items-start sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-2">
-                  <Sliders className="w-4 h-4" /> Interactive Back-of-the-Envelope Estimator
+                  <Sliders className="w-4 h-4 shrink-0" /> Interactive Back-of-the-Envelope Estimator
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Drag sliders to see how DAU, read/write asymmetry, and payload size drive sharding &amp; cache sizing.
@@ -551,7 +551,7 @@ export const CaseStudiesView: React.FC = () => {
                   setScaleParams(activeCase.scaleDefaults);
                   setPeakMultiplier(3);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3 h-3" /> Reset Defaults
               </button>
@@ -634,6 +634,7 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Retention Horizon (Years)"
                   min={1}
                   max={10}
                   step={1}
@@ -650,6 +651,7 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Peak Traffic Multiplier"
                   min={2}
                   max={10}
                   step={1}
@@ -831,7 +833,7 @@ export const CaseStudiesView: React.FC = () => {
               onChange={(e) => setItemNote(activeCase.id, e.target.value)}
               placeholder="Write your key takeaway numbers, failure modes, and interview defense notes for this system..."
               rows={10}
-              className="w-full flex-1 bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 resize-y"
+              className="w-full flex-1 bg-slate-950 border border-slate-800 rounded-xl p-3 text-base sm:text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 resize-y"
             />
           </div>
         </div>

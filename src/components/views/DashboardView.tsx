@@ -296,15 +296,15 @@ export const DashboardView: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-12">
       {/* Hero Banner + Recommended Topic */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Left 7 cols: Overall Progress & Welcome */}
-        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-indigo-950/40 border border-slate-800 p-6 flex flex-col justify-between shadow-xl">
+        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-indigo-950/40 border border-slate-800 p-4 sm:p-6 flex flex-col justify-between shadow-xl">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-mono mb-4">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Local-First Systems Architecture Workbench</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white">
               Master Software Patterns, Distributed Systems & Trade-Offs
             </h1>
             <p className="text-sm text-slate-300 mt-2 leading-relaxed">
@@ -314,21 +314,21 @@ export const DashboardView: React.FC = () => {
 
           {/* Mastery Progress Bar */}
           <div className="mt-6 pt-5 border-t border-slate-800/80">
-            <div className="flex items-center justify-between text-xs mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
               <span className="font-semibold text-slate-200 uppercase tracking-wider font-mono">
                 Overall Curriculum Mastery
               </span>
-              <div className="flex items-center gap-4 font-mono">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
                 <span className="flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   {overallStats.masteredCount} Mastered ({overallStats.masteredPct}%)
                 </span>
                 <span className="flex items-center gap-1.5 text-amber-400">
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   {overallStats.learningCount} In Progress
                 </span>
                 <span className="hidden sm:flex items-center gap-1.5 text-slate-400">
-                  <Circle className="w-3 h-3" />
+                  <Circle className="w-3 h-3 shrink-0" />
                   {overallStats.unstartedCount} Remaining
                 </span>
               </div>
@@ -350,15 +350,16 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* Right 5 cols: Recommended Next Topic Card */}
-        <div className="lg:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-6 flex flex-col justify-between shadow-xl">
+        <div className="lg:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-6 flex flex-col justify-between shadow-xl">
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs font-mono uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <Flame className="w-4 h-4" /> Recommended Next Topic
+                <Flame className="w-4 h-4 shrink-0" /> Recommended Next Topic
               </span>
               <button
+                type="button"
                 onClick={() => setRecommendationSeed((s) => s + 1)}
-                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 hover:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700/70 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700/70 transition-colors cursor-pointer shrink-0"
                 title="Pick another unmastered topic"
               >
                 <Shuffle className="w-3 h-3" /> Shuffle
@@ -367,7 +368,7 @@ export const DashboardView: React.FC = () => {
 
             {recommendedItem && (
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                     {recommendedItem.domainTitle}
                   </span>
@@ -396,8 +397,9 @@ export const DashboardView: React.FC = () => {
           </div>
 
           {recommendedItem && (
-            <div className="mt-4 flex items-center gap-2.5">
+            <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <button
+                type="button"
                 onClick={() => navigateToItem(recommendedItem.view, recommendedItem.id)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm shadow-lg shadow-indigo-600/25 transition-all cursor-pointer"
               >
@@ -405,6 +407,7 @@ export const DashboardView: React.FC = () => {
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() =>
                   setItemMastery(
                     recommendedItem.id,
@@ -503,7 +506,7 @@ export const DashboardView: React.FC = () => {
 
       {/* 6 Domain Breakdown Cards */}
       <div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
           <h2 className="text-lg font-bold text-white">Curriculum Modules & Domain Progress</h2>
           <span className="text-xs font-mono text-slate-400">
             {overallStats.total} Total Deep-Dive Topics + {FLASHCARDS.length} Flashcards + {QUIZ_QUESTIONS.length} Quiz Scenarios
@@ -517,7 +520,7 @@ export const DashboardView: React.FC = () => {
               <div
                 key={card.id}
                 onClick={() => navigateToItem(card.view, card.firstItemId)}
-                className="rounded-2xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 p-5 flex flex-col justify-between transition-all group cursor-pointer shadow-lg"
+                className="rounded-2xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 p-4 sm:p-5 flex flex-col justify-between transition-all group cursor-pointer shadow-lg"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-3">
@@ -563,7 +566,7 @@ export const DashboardView: React.FC = () => {
           {/* 6th Card: Active Recall & Scenario Quizzes */}
           <div
             onClick={() => setActiveView('practice')}
-            className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/30 hover:to-rose-950/50 border border-slate-800 hover:border-rose-500/40 p-5 flex flex-col justify-between transition-all group cursor-pointer shadow-lg"
+            className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/30 hover:to-rose-950/50 border border-slate-800 hover:border-rose-500/40 p-4 sm:p-5 flex flex-col justify-between transition-all group cursor-pointer shadow-lg"
           >
             <div>
               <div className="flex items-start justify-between gap-3 mb-3">
@@ -608,7 +611,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* Content Studio & Periodic Updates Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-teal-950/40 via-slate-900 to-indigo-950/40 border border-teal-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-teal-950/40 via-slate-900 to-indigo-950/40 border border-teal-500/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="p-2.5 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-300 shrink-0">
             <PackagePlus className="w-5 h-5" />
@@ -635,8 +638,9 @@ export const DashboardView: React.FC = () => {
             <div className="text-[10px] text-slate-400">Indexed in Ctrl+K & Leitner Deck</div>
           </div>
           <button
+            type="button"
             onClick={() => setActiveView('studio')}
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-teal-600/20 cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-teal-600/20 cursor-pointer"
           >
             <span>Open Content Studio</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -647,10 +651,10 @@ export const DashboardView: React.FC = () => {
       {/* Bookmarks + Backup/Restore Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Bookmarked Items Quick Launch (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl bg-slate-900/70 border border-slate-800 p-5">
-          <div className="flex items-center justify-between mb-4">
+        <div className="lg:col-span-7 rounded-2xl bg-slate-900/70 border border-slate-800 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-1 mb-4">
             <div className="flex items-center gap-2">
-              <Bookmark className="w-4 h-4 text-amber-400 fill-amber-400" />
+              <Bookmark className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
                 Bookmarked Study Queue ({bookmarkedItems.length})
               </h3>
@@ -672,6 +676,7 @@ export const DashboardView: React.FC = () => {
                   className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 flex items-start justify-between gap-2 transition-colors"
                 >
                   <button
+                    type="button"
                     onClick={() => navigateToItem(item.view, item.id)}
                     className="text-left min-w-0 flex-1 cursor-pointer"
                   >
@@ -685,7 +690,7 @@ export const DashboardView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleBookmark(item.id)}
-                    className="p-1 text-amber-400 hover:text-slate-400 cursor-pointer shrink-0"
+                    className="p-1.5 text-amber-400 hover:text-slate-400 cursor-pointer shrink-0"
                     title="Remove Bookmark"
                     aria-label={`Remove ${item.title} from bookmarks`}
                   >
@@ -698,16 +703,17 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* Local-First JSON Backup & Restore (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl bg-slate-900/70 border border-slate-800 p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 rounded-2xl bg-slate-900/70 border border-slate-800 p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
-                <FileJson className="w-4 h-4 text-emerald-400" />
+                <FileJson className="w-4 h-4 text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
                   Local-First State & JSON Backup
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowBackupPanel((v) => !v)}
                 className="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
               >
@@ -750,9 +756,9 @@ export const DashboardView: React.FC = () => {
                   onChange={(e) => setImportJsonText(e.target.value)}
                   placeholder="Paste exported study state JSON here..."
                   rows={3}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-base sm:text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <button
                     type="button"
                     onClick={handleImportBackup}
@@ -772,8 +778,9 @@ export const DashboardView: React.FC = () => {
             )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center gap-2.5">
+          <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button
+              type="button"
               onClick={handleDownloadBackup}
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
             >
@@ -781,6 +788,7 @@ export const DashboardView: React.FC = () => {
               <span>Download .JSON</span>
             </button>
             <button
+              type="button"
               onClick={handleCopyBackup}
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
             >

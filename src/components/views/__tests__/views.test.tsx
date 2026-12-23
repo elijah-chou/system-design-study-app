@@ -9,6 +9,8 @@ import { MatrixComparisonView } from '../MatrixComparisonView';
 import { CaseStudiesView } from '../CaseStudiesView';
 import { ActiveRecallView } from '../ActiveRecallView';
 import { ContentStudioView } from '../ContentStudioView';
+import { SOFTWARE_PATTERNS } from '../../../data/softwarePatterns';
+import { SYSTEM_TRADEOFFS } from '../../../data/systemTradeoffs';
 
 const ContextSeeder: React.FC<{
   onInit?: (ctx: ReturnType<typeof useStudy>) => void;
@@ -577,5 +579,147 @@ describe('Enhancement Regression & Feature Tests', () => {
     fireEvent.change(matrixSearch, { target: { value: 'zzzz-nonexistent' } });
     fireEvent.click(screen.getByRole('button', { name: /Clear Filter/i }));
     expect(matrixSearch.value).toBe('');
+  });
+
+  it('PatternsCatalogView and TradeoffsExplorerView support mobile roster toggle, Prev/Next steppers, and narrow-viewport scroll-to-detail', () => {
+    const originalWidth = window.innerWidth;
+    const scrollIntoViewSpy = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
+
+    try {
+      const patternsView = render(
+        <StudyProvider>
+          <PatternsCatalogView />
+        </StudyProvider>
+      );
+
+      // Toggle mobile pattern roster closed and back open
+      const patternToggle = screen.getByRole('button', { name: /Pattern Roster/i });
+      expect(patternToggle.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(patternToggle);
+      expect(patternToggle.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(patternToggle);
+      expect(patternToggle.getAttribute('aria-expanded')).toBe('true');
+
+      // Use mobile Prev/Next steppers on GoF tab and confirm active pattern advances
+      fireEvent.click(screen.getByLabelText('Next pattern'));
+      expect(patternToggle.textContent).toContain(SOFTWARE_PATTERNS[1].title);
+      fireEvent.click(screen.getByLabelText('Previous pattern'));
+      expect(patternToggle.textContent).toContain(SOFTWARE_PATTERNS[0].title);
+
+      // Selecting a pattern on mobile viewport scrolls smoothly to detail workspace
+      const secondPatternBtn = screen
+        .getAllByText(SOFTWARE_PATTERNS[1].title)
+        .find((el) => el.closest('button'))!
+        .closest('button')!;
+      fireEvent.click(secondPatternBtn);
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+
+      // Switch to Distributed tab and verify Prev/Next steppers and responsive tables
+      fireEvent.click(screen.getByText(/Distributed & Cloud Patterns/i));
+      fireEvent.click(screen.getByLabelText('Next pattern'));
+      fireEvent.click(screen.getByLabelText('Previous pattern'));
+      expect(
+        screen.getByRole('region', { name: /Edge-case failure modes and mitigations/i })
+      ).toBeDefined();
+      patternsView.unmount();
+
+      scrollIntoViewSpy.mockClear();
+      render(
+        <StudyProvider>
+          <TradeoffsExplorerView />
+        </StudyProvider>
+      );
+
+      const tradeoffToggle = screen.getByRole('button', { name: /Trade-Off Topics/i });
+      expect(tradeoffToggle.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(tradeoffToggle);
+      expect(tradeoffToggle.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(tradeoffToggle);
+      expect(tradeoffToggle.getAttribute('aria-expanded')).toBe('true');
+
+      // Selecting a topic on mobile viewport scrolls smoothly to detail workspace
+      const secondTopicBtn = screen
+        .getAllByText(SYSTEM_TRADEOFFS[1].title)
+        .find((el) => el.closest('button'))!
+        .closest('button')!;
+      fireEvent.click(secondTopicBtn);
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+
+      fireEvent.click(screen.getByLabelText('Next trade-off topic'));
+      expect(tradeoffToggle.textContent).toContain(SYSTEM_TRADEOFFS[2].title);
+      fireEvent.click(screen.getByLabelText('Previous trade-off topic'));
+      expect(tradeoffToggle.textContent).toContain(SYSTEM_TRADEOFFS[1].title);
+      expect(
+        screen.getByRole('region', { name: /Production failure modes and engineering mitigations/i })
+      ).toBeDefined();
+    } finally {
+      scrollIntoViewSpy.mockRestore();
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: originalWidth,
+      });
+    }
+  });
+
+  it('MatrixComparisonView provides keyboard-scrollable table region and 1v1 Mobile Diff shortcut', () => {
+    render(
+      <StudyProvider>
+        <MatrixComparisonView />
+      </StudyProvider>
+    );
+
+    const matrixRegion = screen.getByRole('region', { name: /Comparison Matrix/i });
+    expect(matrixRegion.getAttribute('tabindex')).toBe('0');
+
+    const mobileDiffBtn = screen.getByRole('button', { name: /1v1 Mobile Diff/i });
+    fireEvent.click(mobileDiffBtn);
+    expect(screen.getAllByRole('combobox').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('ActiveRecallView supports touch swipe left/right navigation without stale click suppression', () => {
+    let now = 1000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      render(
+        <StudyProvider>
+          <ActiveRecallView />
+        </StudyProvider>
+      );
+
+      const getCounterText = () =>
+        screen.getByText((_, el) => el?.tagName === 'SPAN' && /^Card \d+ of \d+/.test(el.textContent ?? ''))
+          .textContent ?? '';
+      expect(getCounterText()).toMatch(/^Card 1 of /);
+
+      const card = screen.getByRole('button', { name: /Flashcard question/i });
+
+      // Swipe left -> next card (Card 2), and trailing synthetic click within 400ms does NOT flip
+      fireEvent.touchStart(card, { touches: [{ clientX: 250, clientY: 120 }] });
+      fireEvent.touchEnd(card, { changedTouches: [{ clientX: 120, clientY: 125 }] });
+      now += 50;
+      fireEvent.click(card);
+      expect(getCounterText()).toMatch(/^Card 2 of /);
+      expect(screen.queryByText(/Architectural Breakdown/i)).toBeNull();
+
+      // Swipe right -> previous card (Card 1), followed by click AFTER 400ms (no trailing synthetic click) STILL flips
+      fireEvent.touchStart(card, { touches: [{ clientX: 100, clientY: 120 }] });
+      fireEvent.touchEnd(card, { changedTouches: [{ clientX: 230, clientY: 122 }] });
+      expect(getCounterText()).toMatch(/^Card 1 of /);
+
+      // Interrupted touch (touchCancel) cleanly resets gesture state
+      fireEvent.touchStart(card, { touches: [{ clientX: 240, clientY: 120 }] });
+      fireEvent.touchCancel(card);
+      fireEvent.touchEnd(card, { changedTouches: [{ clientX: 100, clientY: 120 }] });
+      expect(getCounterText()).toMatch(/^Card 1 of /);
+
+      // Click after the 400ms suppression window flips card normally without an intervening touchStart
+      now += 500;
+      fireEvent.click(card);
+      expect(screen.getByText(/Architectural Breakdown/i)).toBeDefined();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

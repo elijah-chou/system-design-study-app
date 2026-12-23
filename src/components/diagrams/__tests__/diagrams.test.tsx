@@ -165,6 +165,26 @@ describe('TradeoffRadar Component', () => {
     fireEvent.mouseEnter(axisElements[0].parentElement!);
     fireEvent.mouseLeave(axisElements[0].parentElement!);
 
+    // Tap-to-toggle axis selection on touch devices (SVG spoke and score card)
+    const svgAxisBtn = screen.getByRole('button', { name: `Highlight ${matrix.axes[0]} axis` });
+    expect(svgAxisBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(svgAxisBtn);
+    expect(svgAxisBtn.getAttribute('aria-pressed')).toBe('true');
+    // Second tap toggles off cleanly without sticky hover
+    fireEvent.click(svgAxisBtn);
+    expect(svgAxisBtn.getAttribute('aria-pressed')).toBe('false');
+    // Keyboard Enter activation also toggles axis highlight
+    fireEvent.keyDown(svgAxisBtn, { key: 'Enter' });
+    expect(svgAxisBtn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(svgAxisBtn, { key: ' ' });
+    expect(svgAxisBtn.getAttribute('aria-pressed')).toBe('false');
+
+    const scoreCard = axisElements[axisElements.length - 1].closest('[role="button"]')!;
+    fireEvent.click(scoreCard);
+    expect(scoreCard.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(scoreCard);
+    expect(scoreCard.getAttribute('aria-pressed')).toBe('false');
+
     // Toggle contenders
     matrix.contenders.forEach((c) => {
       const contenderBtns = screen.queryAllByText(new RegExp(c.name, 'i'));
@@ -182,6 +202,12 @@ describe('ArchitectureVisualizer Component', () => {
     const cs = CASE_STUDIES[0];
     const { rerender } = render(<ArchitectureVisualizer caseStudy={cs} />);
 
+    // Keyboard-scrollable diagram region exists for mobile/keyboard pan
+    const diagramRegion = screen.getByRole('region', {
+      name: /Interactive architecture topology diagram/i,
+    });
+    expect(diagramRegion.getAttribute('tabindex')).toBe('0');
+
     // Click Flow Modes
     ['All Flows', 'Highlight Read Path', 'Highlight Write Path', 'Simulate Node Outage'].forEach((mode) => {
       const btn = screen.queryByText(new RegExp(mode, 'i'));
@@ -195,12 +221,14 @@ describe('ArchitectureVisualizer Component', () => {
       if (quickBtn) fireEvent.click(quickBtn);
     });
 
-    // Click SVG nodes
-    const svg = document.querySelector('svg');
-    if (svg) {
-      const groups = svg.querySelectorAll('g.cursor-pointer');
-      groups.forEach((g) => fireEvent.click(g));
-    }
+    // Click and keyboard-activate SVG nodes inside the topology diagram
+    const svg = diagramRegion.querySelector('svg');
+    expect(svg).not.toBeNull();
+    const groups = svg!.querySelectorAll('g[role="button"]');
+    expect(groups.length).toBeGreaterThan(0);
+    groups.forEach((g) => fireEvent.click(g));
+    fireEvent.keyDown(groups[0], { key: 'Enter' });
+    expect(groups[0].getAttribute('aria-pressed')).toBe('true');
 
     // Switch case study
     rerender(<ArchitectureVisualizer caseStudy={CASE_STUDIES[1]} />);

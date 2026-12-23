@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useStudy } from './context/StudyContext';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { DashboardView } from './components/views/DashboardView';
 import { PatternsCatalogView } from './components/views/PatternsCatalogView';
@@ -12,7 +13,7 @@ import { ActiveRecallView } from './components/views/ActiveRecallView';
 import { ContentStudioView } from './components/views/ContentStudioView';
 
 export const App: React.FC = () => {
-  const { activeView, selectedItemId } = useStudy();
+  const { activeView } = useStudy();
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -21,7 +22,14 @@ export const App: React.FC = () => {
     } else if (mainRef.current) {
       mainRef.current.scrollTop = 0;
     }
-  }, [activeView, selectedItemId]);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0 });
+      } catch {
+        // Ignore jsdom unimplemented scrollTo
+      }
+    }
+  }, [activeView]);
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -45,14 +53,18 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 bg-grid-pattern">
+    <div className="min-h-app-shell flex flex-col bg-slate-950 text-slate-100 bg-grid-pattern">
       <Navbar />
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex overflow-x-clip relative">
         <Sidebar />
-        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0">
+        <main
+          ref={mainRef}
+          className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 min-w-0"
+        >
           {renderActiveView()}
         </main>
       </div>
+      <MobileBottomNav />
       <CommandPalette />
     </div>
   );

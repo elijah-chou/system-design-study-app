@@ -130,7 +130,7 @@ export const MatrixComparisonView: React.FC = () => {
               Inspect multi-column architectural internals, run 1v1 head-to-head diffs, or test workload decision scenarios
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Mastery Status Controls */}
             {(['unstarted', 'learning', 'mastered'] as MasteryStatus[]).map((status) => {
               const active = currentMastery === status;
@@ -139,7 +139,7 @@ export const MatrixComparisonView: React.FC = () => {
                   key={status}
                   type="button"
                   onClick={() => setItemMastery(currentMatrix.id, status)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium capitalize border transition-all ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium capitalize border transition-all cursor-pointer ${
                     active
                       ? status === 'mastered'
                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
@@ -160,7 +160,7 @@ export const MatrixComparisonView: React.FC = () => {
             <button
               type="button"
               onClick={() => toggleBookmark(currentMatrix.id)}
-              className={`p-1.5 rounded-lg border transition-colors ${
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                 isBookmarked
                   ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-300'
                   : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -174,7 +174,7 @@ export const MatrixComparisonView: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowNotes((v) => !v)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                 showNotes || currentNote
                   ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-300'
                   : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -186,8 +186,8 @@ export const MatrixComparisonView: React.FC = () => {
           </div>
         </div>
 
-        {/* 6 Matrix Selector Pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {/* 6 Matrix Selector Pills — horizontal snap strip on mobile, grid on sm+ */}
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible sm:pb-0">
           {FRAMEWORK_MATRICES.map((matrix) => {
             const isSelected = matrix.id === currentMatrix.id;
             const status = mastery[matrix.id] || 'unstarted';
@@ -196,7 +196,7 @@ export const MatrixComparisonView: React.FC = () => {
                 key={matrix.id}
                 type="button"
                 onClick={() => handleSelectMatrix(matrix.id)}
-                className={`text-left p-3 rounded-xl border transition-all ${
+                className={`min-w-[225px] snap-start shrink-0 sm:min-w-0 text-left p-3 rounded-xl border transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-indigo-600/15 border-indigo-500/60 shadow-sm'
                     : 'bg-slate-950/50 border-slate-800/80 hover:border-slate-700'
@@ -235,7 +235,7 @@ export const MatrixComparisonView: React.FC = () => {
               onChange={(e) => setItemNote(currentMatrix.id, e.target.value)}
               rows={3}
               placeholder="Write your custom trade-off mnemonics or project stories here..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-base sm:text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
             />
           </div>
         )}
@@ -291,7 +291,7 @@ export const MatrixComparisonView: React.FC = () => {
               value={attributeFilter}
               onChange={(e) => setAttributeFilter(e.target.value)}
               placeholder="Filter internals, CAP, failure modes..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-8 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-8 py-1.5 text-base sm:text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
             />
             {attributeFilter && (
               <button
@@ -320,24 +320,40 @@ export const MatrixComparisonView: React.FC = () => {
 
           {/* Sticky Multi-Column Comparison Table */}
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[780px]">
+            {/* Mobile scroll & 1v1 Diff shortcut bar */}
+            <div className="sm:hidden flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/90 border-b border-slate-800 text-[11px] text-slate-400">
+              <span>Swipe sideways to compare →</span>
+              <button
+                type="button"
+                onClick={() => setMode('diff')}
+                className="px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold cursor-pointer shrink-0"
+              >
+                1v1 Mobile Diff
+              </button>
+            </div>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={`${currentMatrix.title} comparison matrix`}
+              className="overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+            >
+              <table className="w-full text-left border-collapse min-w-[620px] sm:min-w-[780px]">
                 <thead>
                   <tr className="bg-slate-950/90 border-b border-slate-800">
-                    <th className="sticky left-0 z-10 bg-slate-950 p-3.5 text-xs font-semibold text-slate-300 w-44 border-r border-slate-800">
+                    <th className="sticky left-0 z-10 bg-slate-950 p-2.5 sm:p-3.5 text-[11px] sm:text-xs font-semibold text-slate-300 w-28 sm:w-44 border-r border-slate-800">
                       Architecture Dimension
                     </th>
                     {currentMatrix.contenders.map((contender) => (
                       <th
                         key={contender.id}
-                        className="p-3.5 align-top border-r border-slate-800/60 last:border-r-0 min-w-[200px]"
+                        className="p-2.5 sm:p-3.5 align-top border-r border-slate-800/60 last:border-r-0 min-w-[165px] sm:min-w-[200px]"
                       >
                         <div className="flex items-center gap-2 mb-1">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: contender.color }}
                           />
-                          <span className="text-sm font-bold text-slate-100">
+                          <span className="text-xs sm:text-sm font-bold text-slate-100">
                             {contender.name}
                           </span>
                         </div>
@@ -351,13 +367,13 @@ export const MatrixComparisonView: React.FC = () => {
                 <tbody className="divide-y divide-slate-800/70 text-xs">
                   {/* Architecture Summary Row */}
                   <tr className="bg-slate-900/40">
-                    <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-indigo-300 border-r border-slate-800">
+                    <td className="sticky left-0 z-10 bg-slate-900 p-2.5 sm:p-3.5 text-[11px] sm:text-xs font-semibold text-indigo-300 border-r border-slate-800">
                       Core Architecture Summary
                     </td>
                     {currentMatrix.contenders.map((contender) => (
                       <td
                         key={contender.id}
-                        className="p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
+                        className="p-2.5 sm:p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
                       >
                         {contender.architectureSummary}
                       </td>
@@ -365,28 +381,9 @@ export const MatrixComparisonView: React.FC = () => {
                   </tr>
 
                   {/* Dynamic Dimension Rows */}
-                  {filteredDimensions.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={currentMatrix.contenders.length + 1}
-                        className="p-6 text-center text-slate-400"
-                      >
-                        <div className="space-y-2">
-                          <p>No matrix dimensions match &ldquo;{attributeFilter}&rdquo;.</p>
-                          <button
-                            type="button"
-                            onClick={() => setAttributeFilter('')}
-                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer"
-                          >
-                            Clear Filter
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredDimensions.map((dim) => (
+                  {filteredDimensions.map((dim) => (
                       <tr key={dim.attributeName} className="hover:bg-slate-800/30">
-                        <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-slate-200 border-r border-slate-800">
+                        <td className="sticky left-0 z-10 bg-slate-900 p-2.5 sm:p-3.5 text-[11px] sm:text-xs font-semibold text-slate-200 border-r border-slate-800">
                           <div>{dim.attributeName}</div>
                           {dim.winnerNote && (
                             <div className="mt-1 text-[10px] font-normal text-amber-400/90">
@@ -397,24 +394,23 @@ export const MatrixComparisonView: React.FC = () => {
                         {currentMatrix.contenders.map((contender) => (
                           <td
                             key={contender.id}
-                            className="p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
+                            className="p-2.5 sm:p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
                           >
                             {dim.values[contender.id] || '—'}
                           </td>
                         ))}
                       </tr>
-                    ))
-                  )}
+                    ))}
 
                   {/* Best For Row */}
                   <tr className="bg-emerald-950/10">
-                    <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-emerald-400 border-r border-slate-800">
+                    <td className="sticky left-0 z-10 bg-slate-900 p-2.5 sm:p-3.5 text-[11px] sm:text-xs font-semibold text-emerald-400 border-r border-slate-800">
                       Best For (Sweet Spot)
                     </td>
                     {currentMatrix.contenders.map((contender) => (
                       <td
                         key={contender.id}
-                        className="p-3.5 text-slate-300 border-r border-slate-800/60 last:border-r-0"
+                        className="p-2.5 sm:p-3.5 text-slate-300 border-r border-slate-800/60 last:border-r-0"
                       >
                         <ul className="space-y-1 list-disc list-inside text-[11px]">
                           {contender.bestFor.map((item) => (
@@ -427,13 +423,13 @@ export const MatrixComparisonView: React.FC = () => {
 
                   {/* Avoid When Row */}
                   <tr className="bg-rose-950/10">
-                    <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-rose-400 border-r border-slate-800">
+                    <td className="sticky left-0 z-10 bg-slate-900 p-2.5 sm:p-3.5 text-[11px] sm:text-xs font-semibold text-rose-400 border-r border-slate-800">
                       Avoid When (Anti-Fit)
                     </td>
                     {currentMatrix.contenders.map((contender) => (
                       <td
                         key={contender.id}
-                        className="p-3.5 text-slate-300 border-r border-slate-800/60 last:border-r-0"
+                        className="p-2.5 sm:p-3.5 text-slate-300 border-r border-slate-800/60 last:border-r-0"
                       >
                         <ul className="space-y-1 list-disc list-inside text-[11px]">
                           {contender.avoidWhen.map((item) => (
@@ -446,6 +442,18 @@ export const MatrixComparisonView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            {filteredDimensions.length === 0 && (
+              <div className="p-5 border-t border-slate-800 bg-slate-950/60 text-center text-slate-400 space-y-2">
+                <p className="text-xs">No matrix dimensions match &ldquo;{attributeFilter}&rdquo;.</p>
+                <button
+                  type="button"
+                  onClick={() => setAttributeFilter('')}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -462,7 +470,7 @@ export const MatrixComparisonView: React.FC = () => {
               <select
                 value={contenderA.id}
                 onChange={(e) => setContenderAId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-semibold text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-indigo-500"
               >
                 {currentMatrix.contenders.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -478,7 +486,7 @@ export const MatrixComparisonView: React.FC = () => {
               <select
                 value={contenderB.id}
                 onChange={(e) => setContenderBId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-semibold text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-indigo-500"
               >
                 {currentMatrix.contenders.map((c) => (
                   <option key={c.id} value={c.id}>

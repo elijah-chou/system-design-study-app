@@ -222,170 +222,180 @@ const CapPacelcSimulator: React.FC = () => {
           </span>
         </div>
 
-        <svg viewBox="0 0 760 220" className="w-full h-auto max-h-60 select-none">
-          {/* Region A Box */}
-          <rect
-            x="20"
-            y="20"
-            width="310"
-            height="180"
-            rx="12"
-            fill="#0f172a"
-            stroke="#334155"
-            strokeWidth="1.5"
-          />
-          <text x="36" y="44" fill="#94a3b8" fontSize="12" fontWeight="700">
-            REGION A (US-East • Majority Quorum 2/3)
-          </text>
+        <div className="sm:hidden text-[11px] text-slate-400 mb-2">
+          Swipe topology sideways →
+        </div>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="CAP and PACELC region partition topology"
+          className="overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-indigo-500/50 rounded-lg"
+        >
+          <svg viewBox="0 0 760 220" className="w-full min-w-[560px] h-auto max-h-60 select-none">
+            {/* Region A Box */}
+            <rect
+              x="20"
+              y="20"
+              width="310"
+              height="180"
+              rx="12"
+              fill="#0f172a"
+              stroke="#334155"
+              strokeWidth="1.5"
+            />
+            <text x="36" y="44" fill="#94a3b8" fontSize="12" fontWeight="700">
+              REGION A (US-East • Majority Quorum 2/3)
+            </text>
 
-          {/* Node 1 */}
-          <rect
-            x="45"
-            y="65"
-            width="120"
-            height="85"
-            rx="8"
-            fill="#1e293b"
-            stroke="#6366f1"
-            strokeWidth="2"
-          />
-          <text x="105" y="92" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
-            Node A1 (Leader)
-          </text>
-          <text x="105" y="114" textAnchor="middle" fill="#34d399" fontSize="11" fontWeight="600">
-            State: v2 (Fresh)
-          </text>
-          <text x="105" y="134" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            Accepting Writes
-          </text>
+            {/* Node 1 */}
+            <rect
+              x="45"
+              y="65"
+              width="120"
+              height="85"
+              rx="8"
+              fill="#1e293b"
+              stroke="#6366f1"
+              strokeWidth="2"
+            />
+            <text x="105" y="92" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
+              Node A1 (Leader)
+            </text>
+            <text x="105" y="114" textAnchor="middle" fill="#34d399" fontSize="11" fontWeight="600">
+              State: v2 (Fresh)
+            </text>
+            <text x="105" y="134" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              Accepting Writes
+            </text>
 
-          {/* Node 2 */}
-          <rect
-            x="190"
-            y="65"
-            width="120"
-            height="85"
-            rx="8"
-            fill="#1e293b"
-            stroke="#6366f1"
-            strokeWidth="2"
-          />
-          <text x="250" y="92" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
-            Node A2 (Replica)
-          </text>
-          <text x="250" y="114" textAnchor="middle" fill="#34d399" fontSize="11" fontWeight="600">
-            State: v2 (Synced)
-          </text>
-          <text x="250" y="134" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            Quorum ACK Ready
-          </text>
+            {/* Node 2 */}
+            <rect
+              x="190"
+              y="65"
+              width="120"
+              height="85"
+              rx="8"
+              fill="#1e293b"
+              stroke="#6366f1"
+              strokeWidth="2"
+            />
+            <text x="250" y="92" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
+              Node A2 (Replica)
+            </text>
+            <text x="250" y="114" textAnchor="middle" fill="#34d399" fontSize="11" fontWeight="600">
+              State: v2 (Synced)
+            </text>
+            <text x="250" y="134" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              Quorum ACK Ready
+            </text>
 
-          {/* Link between A1 and A2 */}
-          <line x1="165" y1="108" x2="190" y2="108" stroke="#6366f1" strokeWidth="2.5" />
+            {/* Link between A1 and A2 */}
+            <line x1="165" y1="108" x2="190" y2="108" stroke="#6366f1" strokeWidth="2.5" />
 
-          {/* Cross-Region WAN Link */}
-          <line
-            x1="310"
-            y1="108"
-            x2="495"
-            y2="108"
-            stroke={partitionActive ? '#f43f5e' : '#10b981'}
-            strokeWidth="3"
-            strokeDasharray={partitionActive ? '7,6' : 'none'}
-          />
+            {/* Cross-Region WAN Link */}
+            <line
+              x1="310"
+              y1="108"
+              x2="495"
+              y2="108"
+              stroke={partitionActive ? '#f43f5e' : '#10b981'}
+              strokeWidth="3"
+              strokeDasharray={partitionActive ? '7,6' : 'none'}
+            />
 
-          {/* Partition Cut Badge */}
-          {partitionActive ? (
-            <g>
-              <rect
-                x="350"
-                y="82"
-                width="105"
-                height="50"
-                rx="8"
-                fill="#4c0519"
-                stroke="#f43f5e"
-                strokeWidth="1.5"
-              />
-              <text x="402" y="104" textAnchor="middle" fill="#fda4af" fontSize="11" fontWeight="700">
-                ✂ WAN SEVERED
-              </text>
-              <text x="402" y="121" textAnchor="middle" fill="#fb7185" fontSize="9.5">
-                100% Packet Loss
-              </text>
-            </g>
-          ) : (
-            <g>
-              <rect
-                x="348"
-                y="84"
-                width="110"
-                height="46"
-                rx="8"
-                fill="#064e3b"
-                stroke="#10b981"
-                strokeWidth="1.5"
-              />
-              <text x="403" y="104" textAnchor="middle" fill="#6ee7b7" fontSize="10.5" fontWeight="700">
-                WAN HEALTHY
-              </text>
-              <text x="403" y="120" textAnchor="middle" fill="#a7f3d0" fontSize="9.5">
-                {selectedProfile.endsWith('EC') ? 'Sync Quorum' : 'Async Stream'}
-              </text>
-            </g>
-          )}
+            {/* Partition Cut Badge */}
+            {partitionActive ? (
+              <g>
+                <rect
+                  x="350"
+                  y="82"
+                  width="105"
+                  height="50"
+                  rx="8"
+                  fill="#4c0519"
+                  stroke="#f43f5e"
+                  strokeWidth="1.5"
+                />
+                <text x="402" y="104" textAnchor="middle" fill="#fda4af" fontSize="11" fontWeight="700">
+                  ✂ WAN SEVERED
+                </text>
+                <text x="402" y="121" textAnchor="middle" fill="#fb7185" fontSize="9.5">
+                  100% Packet Loss
+                </text>
+              </g>
+            ) : (
+              <g>
+                <rect
+                  x="348"
+                  y="84"
+                  width="110"
+                  height="46"
+                  rx="8"
+                  fill="#064e3b"
+                  stroke="#10b981"
+                  strokeWidth="1.5"
+                />
+                <text x="403" y="104" textAnchor="middle" fill="#6ee7b7" fontSize="10.5" fontWeight="700">
+                  WAN HEALTHY
+                </text>
+                <text x="403" y="120" textAnchor="middle" fill="#a7f3d0" fontSize="9.5">
+                  {selectedProfile.endsWith('EC') ? 'Sync Quorum' : 'Async Stream'}
+                </text>
+              </g>
+            )}
 
-          {/* Region B Box */}
-          <rect
-            x="470"
-            y="20"
-            width="270"
-            height="180"
-            rx="12"
-            fill="#0f172a"
-            stroke="#334155"
-            strokeWidth="1.5"
-          />
-          <text x="486" y="44" fill="#94a3b8" fontSize="12" fontWeight="700">
-            REGION B (EU-West • Minority 1/3)
-          </text>
+            {/* Region B Box */}
+            <rect
+              x="470"
+              y="20"
+              width="270"
+              height="180"
+              rx="12"
+              fill="#0f172a"
+              stroke="#334155"
+              strokeWidth="1.5"
+            />
+            <text x="486" y="44" fill="#94a3b8" fontSize="12" fontWeight="700">
+              REGION B (EU-West • Minority 1/3)
+            </text>
 
-          {/* Node 3 */}
-          <rect
-            x="495"
-            y="65"
-            width="220"
-            height="85"
-            rx="8"
-            fill="#1e293b"
-            stroke={isMinorityBlocked ? '#f43f5e' : partitionActive ? '#f59e0b' : '#10b981'}
-            strokeWidth="2"
-          />
-          <text x="605" y="90" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
-            Node B1 (Isolated Replica)
-          </text>
-          <text
-            x="605"
-            y="112"
-            textAnchor="middle"
-            fill={isMinorityBlocked ? '#fda4af' : partitionActive ? '#fcd34d' : '#34d399'}
-            fontSize="11"
-            fontWeight="600"
-          >
-            {partitionActive
-              ? isMinorityBlocked
-                ? 'State: v1 (Fenced / Read-Only Block)'
-                : 'State: v2b (Divergent Local Writes!)'
-              : 'State: v2 (Replicated)'}
-          </text>
-          <text x="605" y="133" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            {partitionActive
-              ? isMinorityBlocked
-                ? 'Rejects Writes (HTTP 503) to Save C'
-                : 'Accepts Writes (Sloppy Quorum / LWW)'
-              : 'Serving Normal Traffic'}
-          </text>
-        </svg>
+            {/* Node 3 */}
+            <rect
+              x="495"
+              y="65"
+              width="220"
+              height="85"
+              rx="8"
+              fill="#1e293b"
+              stroke={isMinorityBlocked ? '#f43f5e' : partitionActive ? '#f59e0b' : '#10b981'}
+              strokeWidth="2"
+            />
+            <text x="605" y="90" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
+              Node B1 (Isolated Replica)
+            </text>
+            <text
+              x="605"
+              y="112"
+              textAnchor="middle"
+              fill={isMinorityBlocked ? '#fda4af' : partitionActive ? '#fcd34d' : '#34d399'}
+              fontSize="11"
+              fontWeight="600"
+            >
+              {partitionActive
+                ? isMinorityBlocked
+                  ? 'State: v1 (Fenced / Read-Only Block)'
+                  : 'State: v2b (Divergent Local Writes!)'
+                : 'State: v2 (Replicated)'}
+            </text>
+            <text x="605" y="133" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              {partitionActive
+                ? isMinorityBlocked
+                  ? 'Rejects Writes (HTTP 503) to Save C'
+                  : 'Accepts Writes (Sloppy Quorum / LWW)'
+                : 'Serving Normal Traffic'}
+            </text>
+          </svg>
+        </div>
 
         {/* Interactive Test Packet Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 mt-3 pt-3 border-t border-slate-800/80">
@@ -646,71 +656,78 @@ const LatencyThroughputSimulator: React.FC = () => {
           </button>
         </div>
 
-        <svg viewBox="0 0 740 215" className="w-full h-auto max-h-56 select-none">
-          {/* Danger Zone >80% */}
-          <rect x="567" y="25" width="133" height="160" fill="#f43f5e" fillOpacity="0.08" />
-          <line
-            x1="567"
-            y1="25"
-            x2="567"
-            y2="185"
-            stroke="#f43f5e"
-            strokeDasharray="4,4"
-            strokeWidth="1.5"
-          />
-          <text x="633" y="42" textAnchor="middle" fill="#fda4af" fontSize="10" fontWeight="700">
-            Saturation Zone (&gt;80%)
-          </text>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Queueing theory latency curve"
+          className="overflow-x-auto overscroll-x-contain focus:outline-none focus:ring-2 focus:ring-indigo-500/50 rounded-lg"
+        >
+          <svg viewBox="0 0 740 215" className="w-full min-w-[500px] h-auto max-h-56 select-none">
+            {/* Danger Zone >80% */}
+            <rect x="567" y="25" width="133" height="160" fill="#f43f5e" fillOpacity="0.08" />
+            <line
+              x1="567"
+              y1="25"
+              x2="567"
+              y2="185"
+              stroke="#f43f5e"
+              strokeDasharray="4,4"
+              strokeWidth="1.5"
+            />
+            <text x="633" y="42" textAnchor="middle" fill="#fda4af" fontSize="10" fontWeight="700">
+              Saturation Zone (&gt;80%)
+            </text>
 
-          {/* Axes */}
-          <line x1="50" y1="185" x2="705" y2="185" stroke="#475569" strokeWidth="1.5" />
-          <line x1="50" y1="25" x2="50" y2="185" stroke="#475569" strokeWidth="1.5" />
+            {/* Axes */}
+            <line x1="50" y1="185" x2="705" y2="185" stroke="#475569" strokeWidth="1.5" />
+            <line x1="50" y1="25" x2="50" y2="185" stroke="#475569" strokeWidth="1.5" />
 
-          {/* Axis Labels */}
-          <text x="50" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            10%
-          </text>
-          <text x="272" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            40%
-          </text>
-          <text x="493" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            70%
-          </text>
-          <text x="567" y="202" textAnchor="middle" fill="#fda4af" fontSize="10" fontWeight="700">
-            80%
-          </text>
-          <text x="700" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
-            98%
-          </text>
+            {/* Axis Labels */}
+            <text x="50" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              10%
+            </text>
+            <text x="272" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              40%
+            </text>
+            <text x="493" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              70%
+            </text>
+            <text x="567" y="202" textAnchor="middle" fill="#fda4af" fontSize="10" fontWeight="700">
+              80%
+            </text>
+            <text x="700" y="202" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              98%
+            </text>
 
-          {/* Hockey Stick Curve */}
-          <polyline
-            fill="none"
-            stroke="#6366f1"
-            strokeWidth="3"
-            points={curvePoints}
-          />
+            {/* Hockey Stick Curve */}
+            <polyline
+              fill="none"
+              stroke="#6366f1"
+              strokeWidth="3"
+              points={curvePoints}
+            />
 
-          {/* Current Utilization Marker */}
-          <circle
-            cx={currentMarker.x}
-            cy={currentMarker.y}
-            r="7"
-            fill={utilizationPct >= 80 ? '#f43f5e' : '#38bdf8'}
-            stroke="#0f172a"
-            strokeWidth="2"
-          />
-          <text
-            x={Math.min(currentMarker.x, 635)}
-            y={Math.max(currentMarker.y - 12, 38)}
-            textAnchor="middle"
-            fill="#f8fafc"
-            fontSize="11"
-            fontWeight="700"
-          >
-            {currentMarker.mult.toFixed(1)}x Latency ({metrics.expectedMeanLatency.toFixed(1)}ms)
-          </text>
-        </svg>
+            {/* Current Utilization Marker */}
+            <circle
+              cx={currentMarker.x}
+              cy={currentMarker.y}
+              r="7"
+              fill={utilizationPct >= 80 ? '#f43f5e' : '#38bdf8'}
+              stroke="#0f172a"
+              strokeWidth="2"
+            />
+            <text
+              x={Math.min(currentMarker.x, 635)}
+              y={Math.max(currentMarker.y - 12, 38)}
+              textAnchor="middle"
+              fill="#f8fafc"
+              fontSize="11"
+              fontWeight="700"
+            >
+              {currentMarker.mult.toFixed(1)}x Latency ({metrics.expectedMeanLatency.toFixed(1)}ms)
+            </text>
+          </svg>
+        </div>
       </div>
 
       {/* Quantitative Metrics Cards */}
@@ -915,7 +932,7 @@ const ReplicationQuorumSimulator: React.FC = () => {
         </div>
 
         {/* Visual Node Cards showing Write Set (1..W) and Read Set (N-R+1..N) */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-7 gap-2 sm:gap-3">
           {Array.from({ length: nReplicas }, (_, idx) => {
             const inWriteSet = idx < safeW;
             const inReadSet = idx >= nReplicas - safeR;
@@ -924,7 +941,7 @@ const ReplicationQuorumSimulator: React.FC = () => {
             return (
               <div
                 key={idx}
-                className={`p-3 rounded-xl border text-center transition-all ${
+                className={`p-2 sm:p-3 rounded-xl border text-center transition-all ${
                   isOverlap
                     ? 'bg-emerald-950/40 border-emerald-500 shadow-md shadow-emerald-950/50'
                     : inWriteSet
@@ -1222,10 +1239,10 @@ const ConsistencyIsolationSimulator: React.FC = () => {
               key={s.step}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-slate-900/90 border border-slate-800"
             >
-              <div className="flex items-start sm:items-center gap-3">
-                <span className="text-[11px] font-mono text-slate-500">t={s.step}</span>
+              <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-2 sm:gap-3 min-w-0">
+                <span className="text-[11px] font-mono text-slate-500 shrink-0">t={s.step}</span>
                 <span
-                  className={`px-2 py-0.5 rounded text-xs font-bold font-mono ${
+                  className={`px-2 py-0.5 rounded text-xs font-bold font-mono shrink-0 ${
                     s.actor === 'T1'
                       ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
                       : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
@@ -1233,9 +1250,11 @@ const ConsistencyIsolationSimulator: React.FC = () => {
                 >
                   {s.actor}
                 </span>
-                <code className="text-xs font-mono text-slate-200">{s.sql}</code>
+                <code className="text-xs font-mono text-slate-200 break-words min-w-0">{s.sql}</code>
               </div>
-              <span className="text-xs text-amber-300/90 sm:text-right">{s.stateNote}</span>
+              <span className="text-xs text-amber-300/90 sm:text-right sm:max-w-[42%] min-w-0 break-words">
+                {s.stateNote}
+              </span>
             </div>
           ))}
         </div>
@@ -1492,7 +1511,7 @@ const ShardingLbSimulator: React.FC = () => {
       </div>
 
       <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
             8-Shard Cluster Load Distribution (Max Capacity = 6,000 WCU/shard)
           </span>
@@ -1586,7 +1605,7 @@ export const TradeoffSimulators: React.FC<TradeoffSimulatorsProps> = ({
   }, [activeSimulatorType, topicId]);
 
   return (
-    <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-lg">
+    <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-lg">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-800">
         <div>
           <div className="flex items-center gap-2">

@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Navbar } from '../Navbar';
 import { Sidebar } from '../Sidebar';
+import { MobileBottomNav } from '../MobileBottomNav';
 import { CommandPalette } from '../CommandPalette';
 import { StudyProvider, useStudy } from '../../../context/StudyContext';
 
@@ -245,11 +246,112 @@ describe('Mobile Navigation Integration', () => {
     expect(ctxRef!.isMobileNavOpen).toBe(false);
     expect(patternsBtn.getAttribute('aria-current')).toBe('page');
 
-    // Reopen and dismiss via backdrop click
+    // Reopen and dismiss via backdrop click (and verify body scroll lock toggles cleanly)
     fireEvent.click(screen.getByLabelText('Open navigation menu'));
     expect(ctxRef!.isMobileNavOpen).toBe(true);
-    const backdrop = document.querySelector('[aria-hidden="true"].fixed')!;
+    expect(document.body.style.overflow).toBe('hidden');
+    const backdrop = screen.getByTestId('mobile-nav-backdrop');
     fireEvent.click(backdrop);
     expect(ctxRef!.isMobileNavOpen).toBe(false);
+    expect(document.body.style.overflow).toBe('');
+
+    // Reopen and dismiss via Escape key
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+    // Reopen and dismiss via in-drawer close button
+    fireEvent.click(screen.getByLabelText('Open navigation menu'));
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    fireEvent.click(screen.getByLabelText('Close navigation drawer'));
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+  });
+
+  it('navigates primary views and toggles More drawer from MobileBottomNav', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <Sidebar />
+        <MobileBottomNav />
+      </StudyProvider>
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Mobile Quick Navigation' });
+    expect(nav).toBeDefined();
+
+    // Switch through primary tabs
+    fireEvent.click(screen.getByRole('button', { name: 'Patterns' }));
+    expect(ctxRef!.activeView).toBe('patterns');
+    expect(screen.getByRole('button', { name: 'Patterns' }).getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trade-Offs' }));
+    expect(ctxRef!.activeView).toBe('tradeoffs');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
+    expect(ctxRef!.activeView).toBe('practice');
+
+    // Open More drawer and verify aria-expanded & preserved aria-current
+    const moreBtn = screen.getByLabelText('Open all modules menu');
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(moreBtn);
+    expect(ctxRef!.isMobileNavOpen).toBe(true);
+    expect(screen.getByLabelText('Close all modules menu').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Practice' }).getAttribute('aria-current')).toBe('page');
+
+    // Navigating to a primary tab closes the mobile drawer
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(ctxRef!.activeView).toBe('dashboard');
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+
+    // Mobile drawer footer actions (Pinned & Reset)
+    fireEvent.click(screen.getByLabelText('Open all modules menu'));
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(ctxRef!.isMobileNavOpen).toBe(false);
+    confirmSpy.mockRestore();
+
+    // Navigating to drawer-hosted view highlights More button
+    act(() => {
+      ctxRef!.setActiveView('matrices');
+    });
+    expect(screen.getByLabelText('Open all modules menu').className).toContain('text-indigo-300');
+  });
+
+  it('closes CommandPalette via the mobile Close search button and manages body scroll lock', () => {
+    let ctxRef: ReturnType<typeof useStudy>;
+    const Probe: React.FC = () => {
+      ctxRef = useStudy();
+      return null;
+    };
+
+    render(
+      <StudyProvider>
+        <Probe />
+        <CommandPalette />
+      </StudyProvider>
+    );
+
+    act(() => {
+      ctxRef!.setCommandPaletteOpen(true);
+    });
+    expect(ctxRef!.isCommandPaletteOpen).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    const modalPanel = screen.getByRole('dialog').firstElementChild!;
+    fireEvent.keyDown(modalPanel, { key: 'Tab' });
+    fireEvent.keyDown(modalPanel, { key: 'Tab', shiftKey: true });
+
+    const mobileCloseBtn = screen.getByLabelText('Close search');
+    fireEvent.click(mobileCloseBtn);
+    expect(ctxRef!.isCommandPaletteOpen).toBe(false);
+    expect(document.body.style.overflow).toBe('');
   });
 });

@@ -353,30 +353,30 @@ export const ContentStudioView: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 border border-slate-800 p-6 shadow-xl">
+      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 border border-slate-800 p-4 sm:p-6 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono mb-2">
-              <CalendarClock className="w-3.5 h-3.5" />
+              <CalendarClock className="w-3.5 h-3.5 shrink-0" />
               <span>Continuous Curriculum Engine · Last Sync: {lastContentSync}</span>
             </div>
-            <h1 className="text-2xl font-bold text-white">
+            <h1 className="text-xl sm:text-2xl font-bold text-white">
               Content Studio & Periodic Curriculum Updates
             </h1>
             <p className="text-sm text-slate-300 mt-1">
               Keep your Systems Design workbench evergreen. Install quarterly architecture packs, author custom patterns & flashcards, or sync JSON curriculum bundles.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
               <div className="text-[10px] font-mono uppercase text-slate-400">Installed Packs</div>
               <div className="text-lg font-bold text-indigo-400 font-mono">{installedPacks.length}</div>
             </div>
-            <div className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
+            <div className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
               <div className="text-[10px] font-mono uppercase text-slate-400">Custom Topics</div>
               <div className="text-lg font-bold text-cyan-400 font-mono">{customTopics.length}</div>
             </div>
-            <div className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
+            <div className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-center">
               <div className="text-[10px] font-mono uppercase text-slate-400">Custom Cards</div>
               <div className="text-lg font-bold text-rose-400 font-mono">{customFlashcards.length}</div>
             </div>
@@ -391,7 +391,7 @@ export const ContentStudioView: React.FC = () => {
         )}
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-slate-800/80 overflow-x-auto">
+        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-slate-800/80 overflow-x-auto no-scrollbar">
           {[
             { id: 'catalog', label: '1. Quarterly Update Packs (2026)', icon: PackagePlus },
             { id: 'library', label: `2. Installed & Custom Library (${customTopics.length + customFlashcards.length})`, icon: BookOpen },
@@ -402,14 +402,15 @@ export const ContentStudioView: React.FC = () => {
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setActiveTab(t.id as typeof activeTab)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                   activeTab === t.id
                     ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
                     : 'bg-slate-950/70 text-slate-400 hover:text-slate-200 border border-slate-800'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.label}</span>
               </button>
             );
@@ -426,10 +427,10 @@ export const ContentStudioView: React.FC = () => {
             return (
               <div
                 key={pack.packId}
-                className="rounded-2xl bg-slate-900/85 border border-slate-800 p-5 flex flex-col justify-between shadow-lg"
+                className="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 sm:p-5 flex flex-col justify-between shadow-lg"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                       v{pack.version} · {pack.publishedAt}
                     </span>
@@ -469,6 +470,7 @@ export const ContentStudioView: React.FC = () => {
 
                 <div className="mt-5 pt-3 border-t border-slate-800 flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => handleInstallPack(pack)}
                     className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isInstalled
@@ -498,12 +500,13 @@ export const ContentStudioView: React.FC = () => {
       {/* TAB 2: Installed & Custom Library */}
       {activeTab === 'library' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold uppercase font-mono text-cyan-400">
                 Installed & Custom Study Topics ({customTopics.length})
               </h3>
               <button
+                type="button"
                 onClick={() => setActiveTab('author')}
                 className="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
               >
@@ -527,14 +530,14 @@ export const ContentStudioView: React.FC = () => {
                         : 'border-slate-800'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">
                           {t.category} · {t.difficulty || 'Advanced'}
                         </span>
                         <h4 className="text-sm font-bold text-white mt-1">{t.title}</h4>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() =>
@@ -551,7 +554,7 @@ export const ContentStudioView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => deleteCustomTopic(t.id)}
-                          className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                          className="p-1.5 text-slate-500 hover:text-rose-400 cursor-pointer"
                           title="Delete topic"
                           aria-label={`Delete topic ${t.title}`}
                         >
@@ -579,12 +582,13 @@ export const ContentStudioView: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold uppercase font-mono text-rose-400">
                 Installed & Custom Flashcards ({customFlashcards.length})
               </h3>
               <button
+                type="button"
                 onClick={() => setActiveView('practice')}
                 className="text-xs text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
               >
@@ -599,14 +603,14 @@ export const ContentStudioView: React.FC = () => {
               <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                 {customFlashcards.map((c: CustomFlashcardItem) => (
                   <div key={c.id} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300">
                         {c.category} · {c.difficulty}
                       </span>
                       <button
                         type="button"
                         onClick={() => deleteCustomFlashcard(c.id)}
-                        className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                        className="p-1.5 text-slate-500 hover:text-rose-400 cursor-pointer"
                         title="Delete flashcard"
                         aria-label="Delete flashcard"
                       >
@@ -626,9 +630,9 @@ export const ContentStudioView: React.FC = () => {
       {/* TAB 3: Author Custom Topic & Flashcard */}
       {activeTab === 'author' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <form onSubmit={handleCreateTopic} className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 space-y-3.5">
+          <form onSubmit={handleCreateTopic} className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-3.5">
             <h3 className="text-sm font-bold uppercase font-mono text-cyan-400 flex items-center gap-2">
-              <Plus className="w-4 h-4" /> Author Custom System Design Topic
+              <Plus className="w-4 h-4 shrink-0" /> Author Custom System Design Topic
             </h3>
             <input
               type="text"
@@ -636,20 +640,20 @@ export const ContentStudioView: React.FC = () => {
               value={topicTitle}
               onChange={(e) => setTopicTitle(e.target.value)}
               placeholder="Topic Title (e.g., Stripe Idempotent Ledger Keys)"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
                 value={topicCategory}
                 onChange={(e) => setTopicCategory(e.target.value)}
                 placeholder="Category"
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
               />
               <select
                 value={topicDomain}
                 onChange={(e) => setTopicDomain(e.target.value as typeof topicDomain)}
-                className="rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-white"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-base sm:text-xs text-white"
               >
                 <option value="patterns">Patterns</option>
                 <option value="tradeoffs">Trade-Offs</option>
@@ -659,7 +663,7 @@ export const ContentStudioView: React.FC = () => {
               <select
                 value={topicDifficulty}
                 onChange={(e) => setTopicDifficulty(e.target.value as typeof topicDifficulty)}
-                className="rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-white"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-base sm:text-xs text-white"
               >
                 <option value="Fundamental">Fundamental</option>
                 <option value="Intermediate">Intermediate</option>
@@ -673,28 +677,28 @@ export const ContentStudioView: React.FC = () => {
               value={topicSummary}
               onChange={(e) => setTopicSummary(e.target.value)}
               placeholder="Core architectural summary..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs text-white"
             />
             <textarea
               rows={3}
               value={topicTakeaways}
               onChange={(e) => setTopicTakeaways(e.target.value)}
               placeholder="Key Takeaways (one per line)..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs text-white"
             />
             <textarea
               rows={2}
               value={topicNotes}
               onChange={(e) => setTopicNotes(e.target.value)}
               placeholder="Staff-level trade-off & failure mode notes..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs text-white"
             />
             <input
               type="text"
               value={topicTags}
               onChange={(e) => setTopicTags(e.target.value)}
               placeholder="Comma-separated tags (e.g. idempotency, payments, raft)"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
             />
             <button
               type="submit"
@@ -704,15 +708,15 @@ export const ContentStudioView: React.FC = () => {
             </button>
           </form>
 
-          <form onSubmit={handleCreateFlashcard} className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 space-y-3.5">
+          <form onSubmit={handleCreateFlashcard} className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-3.5">
             <h3 className="text-sm font-bold uppercase font-mono text-rose-400 flex items-center gap-2">
-              <Plus className="w-4 h-4" /> Author Custom Active-Recall Flashcard
+              <Plus className="w-4 h-4 shrink-0" /> Author Custom Active-Recall Flashcard
             </h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 value={fcCategory}
                 onChange={(e) => setFcCategory(e.target.value as CustomFlashcardItem['category'])}
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
               >
                 <option value="GoF Patterns">GoF Patterns</option>
                 <option value="Distributed Patterns">Distributed Patterns</option>
@@ -724,7 +728,7 @@ export const ContentStudioView: React.FC = () => {
               <select
                 value={fcDifficulty}
                 onChange={(e) => setFcDifficulty(e.target.value as CustomFlashcardItem['difficulty'])}
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
               >
                 <option value="Fundamental">Fundamental</option>
                 <option value="Intermediate">Intermediate</option>
@@ -738,7 +742,7 @@ export const ContentStudioView: React.FC = () => {
               value={fcFront}
               onChange={(e) => setFcFront(e.target.value)}
               placeholder="Front Question (e.g. When does Read-Repair cause stale reads in Dynamo quorum systems?)"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs text-white"
             />
             <textarea
               required
@@ -746,21 +750,21 @@ export const ContentStudioView: React.FC = () => {
               value={fcBack}
               onChange={(e) => setFcBack(e.target.value)}
               placeholder="Back Answer & Architectural Defense..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs text-white"
             />
             <input
               type="text"
               value={fcTakeaway}
               onChange={(e) => setFcTakeaway(e.target.value)}
               placeholder="One-line Key Takeaway"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
             />
             <input
               type="text"
               value={fcTags}
               onChange={(e) => setFcTags(e.target.value)}
               placeholder="Tags (comma separated)"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-base sm:text-xs text-white"
             />
             <button
               type="submit"
@@ -775,7 +779,7 @@ export const ContentStudioView: React.FC = () => {
       {/* TAB 4: JSON Pack Import/Export & Periodic Maintenance Guide */}
       {activeTab === 'import' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 space-y-4">
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-4">
             <h3 className="text-sm font-bold uppercase font-mono text-emerald-400">
               Import / Export Shareable Content Packs (.JSON)
             </h3>
@@ -787,16 +791,18 @@ export const ContentStudioView: React.FC = () => {
               value={externalPackJson}
               onChange={(e) => setExternalPackJson(e.target.value)}
               placeholder='{"packId": "team-pack-1", "title": "Payment Systems Pack", "topics": [...], "flashcards": [...]}'
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs font-mono text-slate-200"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-base sm:text-xs font-mono text-slate-200"
             />
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <button
+                type="button"
                 onClick={handleImportExternalPack}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" /> Merge JSON Content Pack
               </button>
               <button
+                type="button"
                 onClick={handleExportCustomPack}
                 className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 border border-slate-700 cursor-pointer"
               >

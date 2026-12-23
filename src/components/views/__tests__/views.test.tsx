@@ -380,3 +380,110 @@ describe('ContentStudioView Component', () => {
     deleteBtns.forEach((db) => fireEvent.click(db));
   });
 });
+
+describe('Enhancement Regression & Feature Tests', () => {
+  it('ActiveRecallView keeps valid card index without skipping when grading out of Due filter and supports Shuffle', () => {
+    render(
+      <StudyProvider>
+        <ActiveRecallView />
+      </StudyProvider>
+    );
+
+    // Filter to Due / Box 1-2
+    fireEvent.click(screen.getByRole('button', { name: /Due \/ Box 1–2/i }));
+    const getCounterText = () =>
+      screen.getByText((_, el) => el?.tagName === 'SPAN' && /^Card \d+ of \d+/.test(el.textContent ?? ''))
+        .textContent ?? '';
+    const initialCounter = getCounterText();
+    expect(initialCounter).toMatch(/^Card 1 of 27/);
+
+    // Flip via keyboard Enter on card container
+    const cardButton = screen.getByRole('button', { name: /Flashcard question/i });
+    fireEvent.keyDown(cardButton, { key: 'Enter' });
+    expect(screen.getByText(/Architectural Breakdown/i)).toBeDefined();
+
+    // Grade Easy (+2 boxes -> box 3, exits Due filter). Card index must stay at Card 1 of 26, not skip to Card 2!
+    const easyBtn = screen.getByRole('button', { name: /Easy \[4\]/i });
+    fireEvent.click(easyBtn);
+    expect(getCounterText()).toMatch(/^Card 1 of 26/);
+
+    // Shuffle and restore default order
+    const shuffleBtn = screen.getByLabelText('Shuffle flashcard deck');
+    fireEvent.click(shuffleBtn);
+    expect(screen.getByText(/Default Order/i)).toBeDefined();
+    fireEvent.click(screen.getByText(/Default Order/i));
+    expect(screen.queryByText(/Default Order/i)).toBeNull();
+  });
+
+  it('PatternsCatalogView renders clickable Related Design Patterns, copies code, and resets empty search', async () => {
+    const copySpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    render(
+      <StudyProvider>
+        <PatternsCatalogView />
+      </StudyProvider>
+    );
+
+    expect(screen.getByText(/Related Design Patterns/i)).toBeDefined();
+    const copyGoodBtn = screen.getByLabelText('Copy idiomatic pattern code');
+    await act(async () => {
+      fireEvent.click(copyGoodBtn);
+    });
+    expect(copySpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Copied')).toBeDefined();
+
+    // Trigger empty search state and reset
+    const searchInput = screen.getByLabelText('Search patterns') as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: 'zzzz-no-match' } });
+    expect(screen.getByText(/No patterns match your current filter criteria/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters/i }));
+    expect(searchInput.value).toBe('');
+
+    copySpy.mockRestore();
+  });
+
+  it('CaseStudiesView persists Staff Rubric checks across remounts', () => {
+    const first = render(
+      <StudyProvider>
+        <CaseStudiesView />
+      </StudyProvider>
+    );
+
+    fireEvent.click(screen.getByText(/Staff Rubric \(0\/6\)/i));
+    fireEvent.click(screen.getByText(/Clarified functional scope/i));
+    expect(screen.getByText(/Staff Rubric \(1\/6\)/i)).toBeDefined();
+    first.unmount();
+
+    render(
+      <StudyProvider>
+        <CaseStudiesView />
+      </StudyProvider>
+    );
+    expect(screen.getByText(/Staff Rubric \(1\/6\)/i)).toBeDefined();
+  });
+
+  it('TradeoffsExplorerView and MatrixComparisonView show empty states with clear/reset controls', () => {
+    const { unmount } = render(
+      <StudyProvider>
+        <TradeoffsExplorerView />
+      </StudyProvider>
+    );
+
+    const tradeoffSearch = screen.getByLabelText('Filter trade-offs') as HTMLInputElement;
+    fireEvent.change(tradeoffSearch, { target: { value: 'zzzz-nonexistent' } });
+    expect(screen.getByText(/No trade-off topics match your current filter criteria/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters/i }));
+    expect(tradeoffSearch.value).toBe('');
+    unmount();
+
+    render(
+      <StudyProvider>
+        <MatrixComparisonView />
+      </StudyProvider>
+    );
+    const matrixSearch = screen.getByLabelText('Filter matrix dimensions') as HTMLInputElement;
+    fireEvent.change(matrixSearch, { target: { value: 'zzzz-nonexistent' } });
+    expect(screen.getByText(/No matrix dimensions match/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Clear Filter/i }));
+    expect(matrixSearch.value).toBe('');
+  });
+});

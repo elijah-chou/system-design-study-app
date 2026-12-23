@@ -203,10 +203,12 @@ export const DashboardView: React.FC = () => {
   }, [allItems, customTopics, bookmarks]);
 
   const flashcardStats = useMemo(() => {
-    const seenIds = new Set(FLASHCARDS.map((c) => c.id));
-    const uniqueCustomCount = customFlashcards.filter((c) => c && c.id && !seenIds.has(c.id)).length;
-    const totalCards = FLASHCARDS.length + uniqueCustomCount;
-    const reviewedIds = Object.keys(flashcardScores);
+    const activeCardIds = new Set(FLASHCARDS.map((c) => c.id));
+    customFlashcards.forEach((c) => {
+      if (c && c.id) activeCardIds.add(c.id);
+    });
+    const totalCards = activeCardIds.size;
+    const reviewedIds = Object.keys(flashcardScores).filter((id) => activeCardIds.has(id));
     const masteredCards = reviewedIds.filter((id) => (flashcardScores[id]?.box ?? 1) >= 4).length;
     const avgQuizPct =
       quizHistory.length > 0
@@ -218,6 +220,8 @@ export const DashboardView: React.FC = () => {
         : null;
     return { totalCards, reviewedCount: reviewedIds.length, masteredCards, avgQuizPct };
   }, [flashcardScores, quizHistory, customFlashcards]);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const showTimedBackupMessage = (msg: { type: 'success' | 'error'; text: string }, durationMs: number) => {
     if (backupTimeoutRef.current !== null) {
@@ -232,8 +236,18 @@ export const DashboardView: React.FC = () => {
 
   const handleCopyBackup = () => {
     const data = exportStudyData();
-    navigator.clipboard.writeText(data);
-    showTimedBackupMessage({ type: 'success', text: 'Study progress JSON copied to clipboard!' }, 3500);
+    if (!navigator.clipboard?.writeText) {
+      showTimedBackupMessage({ type: 'error', text: 'Clipboard unavailable. Use Download .JSON instead.' }, 3500);
+      return;
+    }
+    navigator.clipboard
+      .writeText(data)
+      .then(() => {
+        showTimedBackupMessage({ type: 'success', text: 'Study progress JSON copied to clipboard!' }, 3500);
+      })
+      .catch(() => {
+        showTimedBackupMessage({ type: 'error', text: 'Could not copy to clipboard. Use Download .JSON instead.' }, 3500);
+      });
   };
 
   const handleDownloadBackup = () => {
@@ -254,8 +268,29 @@ export const DashboardView: React.FC = () => {
       showTimedBackupMessage({ type: 'success', text: 'Successfully restored study state from JSON!' }, 4000);
       setImportJsonText('');
     } else {
-      showTimedBackupMessage({ type: 'error', text: 'Invalid JSON format. Please check your backup payload.' }, 4000);
+      showTimedBackupMessage({ type: 'error', text: 'Invalid backup payload. Please provide an exported SysDesign Atlas JSON file.' }, 4000);
     }
+  };
+
+  const handleUploadBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const ok = importStudyData(content);
+      if (ok) {
+        showTimedBackupMessage({ type: 'success', text: `Restored study state from "${file.name}"!` }, 4000);
+        setImportJsonText('');
+      } else {
+        showTimedBackupMessage({ type: 'error', text: `"${file.name}" is not a valid SysDesign Atlas backup JSON.` }, 4000);
+      }
+    };
+    reader.onerror = () => {
+      showTimedBackupMessage({ type: 'error', text: `Failed to read "${file.name}".` }, 4000);
+    };
+    reader.readAsText(file);
   };
 
   return (
@@ -702,6 +737,14 @@ export const DashboardView: React.FC = () => {
 
             {showBackupPanel && (
               <div className="mt-3 space-y-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleUploadBackupFile}
+                  className="hidden"
+                  aria-label="Upload backup JSON file"
+                />
                 <textarea
                   value={importJsonText}
                   onChange={(e) => setImportJsonText(e.target.value)}
@@ -709,12 +752,22 @@ export const DashboardView: React.FC = () => {
                   rows={3}
                   className="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
                 />
-                <button
-                  onClick={handleImportBackup}
-                  className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" /> Restore State from JSON
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleImportBackup}
+                    className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Restore State from JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <FileJson className="w-3.5 h-3.5 text-emerald-400" /> Upload .JSON
+                  </button>
+                </div>
               </div>
             )}
           </div>

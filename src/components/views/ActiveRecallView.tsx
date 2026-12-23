@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Package,
   Zap,
+  Shuffle,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import {
@@ -66,6 +67,27 @@ const DIFFICULTY_BADGE: Record<string, string> = {
   'Staff+': 'bg-purple-500/15 text-purple-300 border-purple-500/30',
 };
 
+function computeNextLeitnerBox(
+  currentBox: number,
+  rating: 'again' | 'hard' | 'good' | 'easy'
+): number {
+  if (rating === 'again') return 1;
+  if (rating === 'hard') return Math.max(1, currentBox);
+  if (rating === 'good') return Math.min(5, currentBox + 1);
+  return Math.min(5, currentBox + 2);
+}
+
+function deterministicShuffle<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  let s = seed * 9301 + 49297;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export const ActiveRecallView: React.FC = () => {
   const {
     flashcardScores,
@@ -95,6 +117,7 @@ export const ActiveRecallView: React.FC = () => {
   // --- Flashcard Deck State ---
   const [selectedCategory, setSelectedCategory] = useState<'All' | FlashcardCategory | 'Custom / Pack'>('All');
   const [boxFilter, setBoxFilter] = useState<BoxFilter>('all');
+  const [shuffleSeed, setShuffleSeed] = useState<number>(0);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
 
@@ -114,9 +137,9 @@ export const ActiveRecallView: React.FC = () => {
     return counts;
   }, [allFlashcards, flashcardScores]);
 
-  // Filtered Flashcards
+  // Filtered Flashcards (optionally shuffled)
   const filteredCards = useMemo(() => {
-    return allFlashcards.filter((card) => {
+    const matching = allFlashcards.filter((card) => {
       const matchesCat =
         selectedCategory === 'All'
           ? true
@@ -132,25 +155,46 @@ export const ActiveRecallView: React.FC = () => {
           : box >= 4;
       return matchesCat && matchesBox;
     });
-  }, [allFlashcards, selectedCategory, boxFilter, flashcardScores]);
+    return shuffleSeed > 0 ? deterministicShuffle(matching, shuffleSeed) : matching;
+  }, [allFlashcards, selectedCategory, boxFilter, flashcardScores, shuffleSeed]);
 
-  const currentCard = filteredCards[currentIndex] ?? filteredCards[0] ?? null;
+  const safeIndex = filteredCards.length > 0
+    ? Math.min(currentIndex, filteredCards.length - 1)
+    : 0;
+  const currentCard = filteredCards[safeIndex] ?? null;
 
   useEffect(() => {
     setCurrentIndex(0);
     setIsFlipped(false);
-  }, [selectedCategory, boxFilter]);
+  }, [selectedCategory, boxFilter, shuffleSeed]);
+
+  useEffect(() => {
+    if (currentIndex > 0 && currentIndex >= filteredCards.length) {
+      setCurrentIndex(Math.max(0, filteredCards.length - 1));
+    }
+  }, [currentIndex, filteredCards.length]);
 
   const handleGradeCard = useCallback(
     (rating: 'again' | 'hard' | 'good' | 'easy') => {
       if (!currentCard) return;
+      const currentBox = flashcardScores[currentCard.id]?.box ?? 1;
+      const nextBox = computeNextLeitnerBox(currentBox, rating);
+      const staysInFilter =
+        boxFilter === 'all' ||
+        (boxFilter === 'due' ? nextBox <= 2 : nextBox >= 4);
+
       recordFlashcardReview(currentCard.id, rating);
       setIsFlipped(false);
-      setCurrentIndex((prev) =>
-        filteredCards.length > 1 ? (prev + 1) % filteredCards.length : 0
-      );
+      if (staysInFilter) {
+        setCurrentIndex(
+          filteredCards.length > 1 ? (safeIndex + 1) % filteredCards.length : 0
+        );
+      } else {
+        const nextLength = filteredCards.length - 1;
+        setCurrentIndex(nextLength > 0 ? Math.min(safeIndex, nextLength - 1) : 0);
+      }
     },
-    [currentCard, filteredCards.length, recordFlashcardReview]
+    [currentCard, flashcardScores, boxFilter, filteredCards.length, safeIndex, recordFlashcardReview]
   );
 
   // Filtered Quiz Questions
@@ -222,7 +266,13 @@ export const ActiveRecallView: React.FC = () => {
 
       if (activeTab === 'flashcards' && currentCard) {
         if (e.code === 'Space') {
-          if (target && target.tagName === 'BUTTON') return;
+          if (
+            target &&
+            (target.tagName === 'BUTTON' ||
+              (typeof target.getAttribute === 'function' && target.getAttribute('role') === 'button'))
+          ) {
+            return;
+          }
           e.preventDefault();
           setIsFlipped((prev) => !prev);
         } else if (isFlipped) {
@@ -233,11 +283,11 @@ export const ActiveRecallView: React.FC = () => {
         }
         if (e.key === 'ArrowRight') {
           setIsFlipped(false);
-          setCurrentIndex((prev) => (prev + 1) % Math.max(1, filteredCards.length));
+          setCurrentIndex((safeIndex + 1) % Math.max(1, filteredCards.length));
         } else if (e.key === 'ArrowLeft') {
           setIsFlipped(false);
-          setCurrentIndex((prev) =>
-            prev > 0 ? prev - 1 : Math.max(0, filteredCards.length - 1)
+          setCurrentIndex(
+            safeIndex > 0 ? safeIndex - 1 : Math.max(0, filteredCards.length - 1)
           );
         }
       } else if (activeTab === 'quiz' && currentQuestion) {
@@ -262,6 +312,7 @@ export const ActiveRecallView: React.FC = () => {
     currentCard,
     isFlipped,
     filteredCards.length,
+    safeIndex,
     handleGradeCard,
     currentQuestion,
     handleSelectOption,
@@ -449,7 +500,7 @@ export const ActiveRecallView: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {(
                 [
                   { id: 'due', label: 'Due / Box 1–2' },
@@ -459,6 +510,7 @@ export const ActiveRecallView: React.FC = () => {
               ).map((f) => (
                 <button
                   key={f.id}
+                  type="button"
                   onClick={() => setBoxFilter(f.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     boxFilter === f.id
@@ -469,6 +521,30 @@ export const ActiveRecallView: React.FC = () => {
                   {f.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setShuffleSeed((s) => s + 1)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                  shuffleSeed > 0
+                    ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+                title="Shuffle deck order"
+                aria-label="Shuffle flashcard deck"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>{shuffleSeed > 0 ? 'Reshuffle' : 'Shuffle'}</span>
+              </button>
+              {shuffleSeed > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShuffleSeed(0)}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition-colors"
+                  title="Restore default deck order"
+                >
+                  Default Order
+                </button>
+              )}
             </div>
           </div>
 
@@ -477,7 +553,7 @@ export const ActiveRecallView: React.FC = () => {
             <div className="max-w-3xl mx-auto space-y-4">
               <div className="flex items-center justify-between text-xs text-slate-400 px-1">
                 <span>
-                  Card <strong className="text-slate-200">{currentIndex + 1}</strong> of{' '}
+                  Card <strong className="text-slate-200">{safeIndex + 1}</strong> of{' '}
                   <strong className="text-slate-200">{filteredCards.length}</strong> ({currentCard.category})
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -487,8 +563,18 @@ export const ActiveRecallView: React.FC = () => {
               </div>
 
               <div
+                role="button"
+                tabIndex={0}
+                aria-pressed={isFlipped}
+                aria-label={isFlipped ? 'Flashcard answer shown. Activate to show question.' : 'Flashcard question. Activate to reveal answer.'}
                 onClick={() => setIsFlipped((prev) => !prev)}
-                className="cursor-pointer select-none bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50 rounded-2xl p-7 min-h-[290px] flex flex-col justify-between transition-all shadow-xl"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.code === 'Space') {
+                    e.preventDefault();
+                    setIsFlipped((prev) => !prev);
+                  }
+                }}
+                className="cursor-pointer select-none bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-slate-800 hover:border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 rounded-2xl p-7 min-h-[290px] flex flex-col justify-between transition-all shadow-xl"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -565,8 +651,8 @@ export const ActiveRecallView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setIsFlipped(false);
-                      setCurrentIndex((prev) =>
-                        prev > 0 ? prev - 1 : Math.max(0, filteredCards.length - 1)
+                      setCurrentIndex(
+                        safeIndex > 0 ? safeIndex - 1 : Math.max(0, filteredCards.length - 1)
                       );
                     }}
                     className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
@@ -586,7 +672,7 @@ export const ActiveRecallView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setIsFlipped(false);
-                      setCurrentIndex((prev) => (prev + 1) % Math.max(1, filteredCards.length));
+                      setCurrentIndex((safeIndex + 1) % Math.max(1, filteredCards.length));
                     }}
                     className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
                     title="Next Card (Right Arrow)"

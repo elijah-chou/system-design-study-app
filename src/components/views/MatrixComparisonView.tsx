@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   ArrowRight,
   StickyNote,
+  X,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import { MasteryStatus } from '../../types';
@@ -286,11 +287,23 @@ export const MatrixComparisonView: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Filter matrix dimensions"
               value={attributeFilter}
               onChange={(e) => setAttributeFilter(e.target.value)}
               placeholder="Filter internals, CAP, failure modes..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-8 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
             />
+            {attributeFilter && (
+              <button
+                type="button"
+                onClick={() => setAttributeFilter('')}
+                className="p-1 text-slate-500 hover:text-slate-200 absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                aria-label="Clear dimension filter"
+                title="Clear filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -352,26 +365,46 @@ export const MatrixComparisonView: React.FC = () => {
                   </tr>
 
                   {/* Dynamic Dimension Rows */}
-                  {filteredDimensions.map((dim) => (
-                    <tr key={dim.attributeName} className="hover:bg-slate-800/30">
-                      <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-slate-200 border-r border-slate-800">
-                        <div>{dim.attributeName}</div>
-                        {dim.winnerNote && (
-                          <div className="mt-1 text-[10px] font-normal text-amber-400/90">
-                            ★ {dim.winnerNote}
-                          </div>
-                        )}
+                  {filteredDimensions.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={currentMatrix.contenders.length + 1}
+                        className="p-6 text-center text-slate-400"
+                      >
+                        <div className="space-y-2">
+                          <p>No matrix dimensions match &ldquo;{attributeFilter}&rdquo;.</p>
+                          <button
+                            type="button"
+                            onClick={() => setAttributeFilter('')}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer"
+                          >
+                            Clear Filter
+                          </button>
+                        </div>
                       </td>
-                      {currentMatrix.contenders.map((contender) => (
-                        <td
-                          key={contender.id}
-                          className="p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
-                        >
-                          {dim.values[contender.id] || '—'}
-                        </td>
-                      ))}
                     </tr>
-                  ))}
+                  ) : (
+                    filteredDimensions.map((dim) => (
+                      <tr key={dim.attributeName} className="hover:bg-slate-800/30">
+                        <td className="sticky left-0 z-10 bg-slate-900 p-3.5 font-semibold text-slate-200 border-r border-slate-800">
+                          <div>{dim.attributeName}</div>
+                          {dim.winnerNote && (
+                            <div className="mt-1 text-[10px] font-normal text-amber-400/90">
+                              ★ {dim.winnerNote}
+                            </div>
+                          )}
+                        </td>
+                        {currentMatrix.contenders.map((contender) => (
+                          <td
+                            key={contender.id}
+                            className="p-3.5 text-slate-300 leading-relaxed border-r border-slate-800/60 last:border-r-0"
+                          >
+                            {dim.values[contender.id] || '—'}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
 
                   {/* Best For Row */}
                   <tr className="bg-emerald-950/10">

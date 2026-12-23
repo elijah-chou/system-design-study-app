@@ -74,7 +74,10 @@ export const CaseStudiesView: React.FC = () => {
     bookmarks,
     toggleBookmark,
     notes,
-    setItemNote
+    setItemNote,
+    rubricChecks,
+    toggleRubricCheck,
+    clearRubricChecks,
   } = useStudy();
 
   const [activeCaseId, setActiveCaseId] = useState<string>(() => {
@@ -90,7 +93,6 @@ export const CaseStudiesView: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = useState<number>(INTERVIEW_TOTAL_SECONDS);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const [showRubricDrawer, setShowRubricDrawer] = useState<boolean>(false);
-  const [checkedRubricByCase, setCheckedRubricByCase] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -118,17 +120,6 @@ export const CaseStudiesView: React.FC = () => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
-
-  const toggleRubricItem = (caseId: string, rubricId: string) => {
-    setCheckedRubricByCase((prev) => {
-      const current = prev[caseId] ?? [];
-      const exists = current.includes(rubricId);
-      return {
-        ...prev,
-        [caseId]: exists ? current.filter((id) => id !== rubricId) : [...current, rubricId]
-      };
-    });
   };
 
   // Sync when global command palette or dashboard selects a specific case study
@@ -402,7 +393,7 @@ export const CaseStudiesView: React.FC = () => {
           >
             <ClipboardCheck className="w-4 h-4" />
             <span>
-              Staff Rubric ({(checkedRubricByCase[activeCase.id] ?? []).length}/{STAFF_RUBRIC_ITEMS.length})
+              Staff Rubric ({(rubricChecks[activeCase.id] ?? []).length}/{STAFF_RUBRIC_ITEMS.length})
             </span>
             {showRubricDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
@@ -414,11 +405,11 @@ export const CaseStudiesView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-slate-200 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                Staff+ System Design Self-Evaluation Rubric — Check off signals you articulated out loud:
+                Staff+ System Design Self-Evaluation Rubric — Check off signals you articulated out loud (auto-saved):
               </div>
               <button
                 type="button"
-                onClick={() => setCheckedRubricByCase((prev) => ({ ...prev, [activeCase.id]: [] }))}
+                onClick={() => clearRubricChecks(activeCase.id)}
                 className="text-[11px] text-slate-400 hover:text-slate-200 underline"
               >
                 Clear Rubric Checks
@@ -427,12 +418,13 @@ export const CaseStudiesView: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {STAFF_RUBRIC_ITEMS.map((item) => {
-                const isChecked = (checkedRubricByCase[activeCase.id] ?? []).includes(item.id);
+                const isChecked = (rubricChecks[activeCase.id] ?? []).includes(item.id);
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => toggleRubricItem(activeCase.id, item.id)}
+                    aria-pressed={isChecked}
+                    onClick={() => toggleRubricCheck(activeCase.id, item.id)}
                     className={`p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
                       isChecked
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
@@ -574,6 +566,7 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Daily Active Users in millions"
                   min={5}
                   max={500}
                   step={5}
@@ -590,6 +583,7 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Reads per user per day"
                   min={1}
                   max={200}
                   step={1}
@@ -606,6 +600,7 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Writes per user per day"
                   min={0.1}
                   max={100}
                   step={0.1}
@@ -622,9 +617,10 @@ export const CaseStudiesView: React.FC = () => {
                 </div>
                 <input
                   type="range"
+                  aria-label="Average payload size in bytes"
                   min={64}
                   max={4096}
-                  step={64}
+                  step={4}
                   value={scaleParams.avgPayloadBytes}
                   onChange={(e) => setScaleParams((p) => ({ ...p, avgPayloadBytes: Number(e.target.value) }))}
                   className="w-full accent-amber-500"

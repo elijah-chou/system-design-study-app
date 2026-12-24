@@ -56,7 +56,6 @@ export interface StudyContextType {
 
 const StudyContext = createContext<StudyContextType | undefined>(undefined);
 
-
 function loadPersistedState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);

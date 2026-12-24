@@ -21,7 +21,7 @@ export interface PersistedState {
   lastContentSync: string;
 }
 
-export const VALID_MASTERY_STATUSES = new Set<MasteryStatus>(['unstarted', 'learning', 'mastered']);
+const VALID_MASTERY_STATUSES = new Set<MasteryStatus>(['unstarted', 'learning', 'mastered']);
 export const RECOGNIZED_PERSISTED_KEYS: (keyof PersistedState)[] = [
   'mastery',
   'bookmarks',
@@ -126,6 +126,22 @@ export function sanitizePersistedState(
 const MASTERY_RANK: Record<MasteryStatus, number> = { unstarted: 0, learning: 1, mastered: 2 };
 const MAX_QUIZ_HISTORY = 50;
 
+/** Millisecond timestamp for a date string, or NaN when it cannot be parsed. */
+function toTime(value: string): number {
+  return Date.parse(value);
+}
+
+/**
+ * Compare two date strings chronologically (positive when `a` is later).
+ * Falls back to lexicographic order when either side is not a parseable date.
+ */
+function compareDates(a: string, b: string): number {
+  const ta = toTime(a);
+  const tb = toTime(b);
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return a < b ? -1 : a > b ? 1 : 0;
+  return ta - tb;
+}
+
 function unionBy<T>(a: T[], b: T[], key: (item: T) => string): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
@@ -144,7 +160,16 @@ function unionBy<T>(a: T[], b: T[], key: (item: T) => string): T[] {
  * Rules: highest mastery wins; bookmarks/packs/rubric checks/custom content are
  * unioned; the longer note wins; the most recently reviewed flashcard wins;
  * quiz history is unioned, sorted newest-first and capped.
- * The function is pure, commutative for the fields above, and idempotent.
+ *
+ * Properties: pure (inputs are never mutated) and commutative up to the order of
+ * unioned lists. Ties resolve deterministically for notes (by text) and
+ * flashcards (by box); same-id custom topics/flashcards keep the version from
+ * `a`. Idempotent once a state has been merged (the first merge also dedupes,
+ * sorts and caps quiz history).
+ *
+ * Inputs must be complete states, e.g. produced by `sanitizePersistedState`.
+ * Because mastery only ever moves up, a deliberate reset to `unstarted` on one
+ * side cannot propagate through a merge.
  */
 export function mergeStates(a: PersistedState, b: PersistedState): PersistedState {
   const mastery: Record<string, MasteryStatus> = { ...a.mastery };
@@ -158,7 +183,11 @@ export function mergeStates(a: PersistedState, b: PersistedState): PersistedStat
   const notes: Record<string, string> = { ...a.notes };
   for (const [id, note] of Object.entries(b.notes)) {
     const current = notes[id];
-    if (current === undefined || note.length > current.length) {
+    if (
+      current === undefined ||
+      note.length > current.length ||
+      (note.length === current.length && note > current)
+    ) {
       notes[id] = note;
     }
   }
@@ -166,7 +195,12 @@ export function mergeStates(a: PersistedState, b: PersistedState): PersistedStat
   const flashcardScores: Record<string, FlashcardReview> = { ...a.flashcardScores };
   for (const [id, review] of Object.entries(b.flashcardScores)) {
     const current = flashcardScores[id];
-    if (!current || review.lastReviewed > current.lastReviewed) {
+    if (!current) {
+      flashcardScores[id] = review;
+      continue;
+    }
+    const cmp = compareDates(review.lastReviewed, current.lastReviewed);
+    if (cmp > 0 || (cmp === 0 && review.box > current.box)) {
       flashcardScores[id] = review;
     }
   }
@@ -183,7 +217,7 @@ export function mergeStates(a: PersistedState, b: PersistedState): PersistedStat
     b.quizHistory,
     (q) => `${q.date}|${q.mode}|${q.score}|${q.total}`
   )
-    .sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0))
+    .sort((x, y) => compareDates(y.date, x.date))
     .slice(0, MAX_QUIZ_HISTORY);
 
   return {
@@ -196,11 +230,14 @@ export function mergeStates(a: PersistedState, b: PersistedState): PersistedStat
     customTopics: unionBy(a.customTopics, b.customTopics, (t) => t.id),
     customFlashcards: unionBy(a.customFlashcards, b.customFlashcards, (c) => c.id),
     installedPacks: unionBy(a.installedPacks, b.installedPacks, (x) => x),
-    lastContentSync: a.lastContentSync > b.lastContentSync ? a.lastContentSync : b.lastContentSync,
+    lastContentSync: compareDates(a.lastContentSync, b.lastContentSync) >= 0 ? a.lastContentSync : b.lastContentSync,
   };
 }
 
-/** True when a snapshot carries no user progress (equal to the defaults). */
+/**
+ * True when a snapshot carries no user progress. `lastContentSync` is ignored
+ * and empty rubric-check lists count as no progress.
+ */
 export function isDefaultState(state: PersistedState): boolean {
   return (
     Object.keys(state.mastery).length === 0 &&

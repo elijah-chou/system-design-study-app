@@ -28,7 +28,10 @@ describe('mergeStates', () => {
   });
 
   it('prefers the longer note', () => {
-    const m = mergeStates(base({ notes: { a: 'short' } }), base({ notes: { a: 'a longer note', b: 'x' } }));
+    const m = mergeStates(
+      base({ notes: { a: 'short' } }),
+      base({ notes: { a: 'a longer note', b: 'x' } })
+    );
     expect(m.notes).toEqual({ a: 'a longer note', b: 'x' });
   });
 
@@ -47,29 +50,96 @@ describe('mergeStates', () => {
     expect(m.rubricChecks).toEqual({ c1: ['a', 'b'], c2: [], c3: ['z'] });
   });
 
-  it('dedupes quiz history, sorts newest first and caps at 50', () => {
+  it('dedupes quiz history, keeps the newest 50, sorted newest first', () => {
     const mk = (i: number) => ({
-      date: `2026-01-01T00:${String(i % 60).padStart(2, '0')}:${String(Math.floor(i / 60)).padStart(2, '0')}Z`,
+      date: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
       score: 1,
       total: 2,
       mode: 'm',
     });
     const a = base({ quizHistory: Array.from({ length: 40 }, (_, i) => mk(i)) });
     const b = base({ quizHistory: Array.from({ length: 40 }, (_, i) => mk(i + 20)) });
-    const m = mergeStates(a, b);
-    expect(m.quizHistory).toHaveLength(50);
-    expect(new Set(m.quizHistory.map((q) => q.date)).size).toBe(50);
-    expect(m.quizHistory[0].date >= m.quizHistory[49].date).toBe(true);
+    const expected = Array.from({ length: 50 }, (_, i) => mk(59 - i).date);
+    expect(mergeStates(a, b).quizHistory.map((q) => q.date)).toEqual(expected);
+    expect(mergeStates(b, a).quizHistory.map((q) => q.date)).toEqual(expected);
+  });
+
+  it('compares dates chronologically across formats', () => {
+    const a = base({ flashcardScores: { c: { box: 1, lastReviewed: '2026-01-01T10:00:00+00:00' } } });
+    const b = base({ flashcardScores: { c: { box: 3, lastReviewed: '2026-01-01T10:00:00.500Z' } } });
+    expect(mergeStates(a, b).flashcardScores.c.box).toBe(3);
+    expect(mergeStates(b, a).flashcardScores.c.box).toBe(3);
+  });
+
+  it('resolves ties deterministically in both orders', () => {
+    const t = '2026-01-01T00:00:00Z';
+    const a = base({
+      notes: { n: 'aaa' },
+      flashcardScores: { c: { box: 2, lastReviewed: t } },
+    });
+    const b = base({
+      notes: { n: 'bbb' },
+      flashcardScores: { c: { box: 4, lastReviewed: t } },
+    });
+    expect(mergeStates(a, b).notes).toEqual(mergeStates(b, a).notes);
+    expect(mergeStates(a, b).flashcardScores).toEqual(mergeStates(b, a).flashcardScores);
+    expect(mergeStates(a, b).flashcardScores.c.box).toBe(4);
+  });
+
+  it('takes the later lastContentSync', () => {
+    const m = mergeStates(base({ lastContentSync: '2026-02-01' }), base({ lastContentSync: '2026-03-01' }));
+    expect(m.lastContentSync).toBe('2026-03-01');
+  });
+
+  it('is commutative up to list ordering', () => {
+    const a = base({
+      mastery: { x: 'learning' },
+      bookmarks: ['a', 'b'],
+      rubricChecks: { c: ['r1'] },
+      installedPacks: ['p1'],
+    });
+    const b = base({
+      mastery: { x: 'mastered', y: 'learning' },
+      bookmarks: ['c', 'a'],
+      rubricChecks: { c: ['r2'] },
+      installedPacks: ['p2'],
+    });
+    const norm = (s: PersistedState) => ({
+      ...s,
+      bookmarks: [...s.bookmarks].sort(),
+      installedPacks: [...s.installedPacks].sort(),
+      rubricChecks: Object.fromEntries(
+        Object.entries(s.rubricChecks).map(([k, v]) => [k, [...v].sort()])
+      ),
+    });
+    expect(norm(mergeStates(a, b))).toEqual(norm(mergeStates(b, a)));
+  });
+
+  it('does not let unstarted override learning', () => {
+    const m = mergeStates(base({ mastery: { x: 'unstarted' } }), base({ mastery: { x: 'learning' } }));
+    expect(m.mastery.x).toBe('learning');
   });
 
   it('unions custom topics and flashcards by id', () => {
     const topic = (id: string) => ({
-      id, title: id, category: 'c', summary: 's', tags: [], createdAt: '2026-01-01',
-      domain: 'patterns' as const, keyTakeaways: [], architecturalNotes: '',
+      id,
+      title: id,
+      category: 'c',
+      summary: 's',
+      tags: [],
+      createdAt: '2026-01-01',
+      domain: 'patterns' as const,
+      keyTakeaways: [],
+      architecturalNotes: '',
     });
     const card = (id: string) => ({
-      id, category: 'Core Trade-Offs' as const, difficulty: 'Fundamental' as const,
-      front: 'f', back: 'b', keyTakeaway: 'k', tags: [],
+      id,
+      category: 'Core Trade-Offs' as const,
+      difficulty: 'Fundamental' as const,
+      front: 'f',
+      back: 'b',
+      keyTakeaway: 'k',
+      tags: [],
     });
     const m = mergeStates(
       base({ customTopics: [topic('t1')], customFlashcards: [card('f1')] }),
@@ -107,6 +177,44 @@ describe('isDefaultState', () => {
 });
 
 describe('sanitizePersistedState', () => {
+  it('clamps and rounds flashcard boxes and drops invalid reviews', () => {
+    const s = sanitizePersistedState(
+      {
+        flashcardScores: {
+          hi: { box: 99, lastReviewed: '2026-01-01' },
+          lo: { box: -3, lastReviewed: 7 },
+          bad: { box: Number.NaN },
+          notRecord: 'x',
+        },
+      },
+      '2030-01-01'
+    );
+    expect(Object.keys(s.flashcardScores).sort()).toEqual(['hi', 'lo']);
+    expect(s.flashcardScores.hi.box).toBe(5);
+    expect(s.flashcardScores.lo.box).toBe(1);
+    expect(typeof s.flashcardScores.lo.lastReviewed).toBe('string');
+  });
+
+  it('filters and dedupes rubric checks and non-string notes', () => {
+    const s = sanitizePersistedState(
+      { rubricChecks: { c: ['a', 'a', 2], d: 'nope' }, notes: { a: 'ok', b: 3 } },
+      '2030-01-01'
+    );
+    expect(s.rubricChecks).toEqual({ c: ['a'] });
+    expect(s.notes).toEqual({ a: 'ok' });
+  });
+
+  it('ignores non-array collection fields', () => {
+    const s = sanitizePersistedState(
+      { bookmarks: null, quizHistory: {}, customTopics: 'x', installedPacks: 5 },
+      '2030-01-01'
+    );
+    expect(s.bookmarks).toEqual([]);
+    expect(s.quizHistory).toEqual([]);
+    expect(s.customTopics).toEqual([]);
+    expect(s.installedPacks).toEqual([]);
+  });
+
   it('drops invalid values and falls back for the sync date', () => {
     const s = sanitizePersistedState(
       { mastery: { a: 'bogus', b: 'mastered' }, bookmarks: ['x', 'x', 1], lastContentSync: 5 },

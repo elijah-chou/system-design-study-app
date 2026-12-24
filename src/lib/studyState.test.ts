@@ -115,6 +115,21 @@ describe('mergeStates', () => {
     expect(norm(mergeStates(a, b))).toEqual(norm(mergeStates(b, a)));
   });
 
+  it('adds flashcard reviews that exist on only one side', () => {
+    const review = { box: 3, lastReviewed: '2026-01-01T00:00:00Z' };
+    const a = base({ flashcardScores: { only: review } });
+    expect(mergeStates(base(), a).flashcardScores).toEqual({ only: review });
+    expect(mergeStates(a, base()).flashcardScores).toEqual({ only: review });
+  });
+
+  it('falls back to string order for unparseable dates', () => {
+    const mk = (d: string, box: number) =>
+      base({ flashcardScores: { c: { box, lastReviewed: d } } });
+    expect(mergeStates(mk('zzz', 1), mk('aaa', 2)).flashcardScores.c.box).toBe(1);
+    expect(mergeStates(mk('aaa', 2), mk('zzz', 1)).flashcardScores.c.box).toBe(1);
+    expect(mergeStates(mk('same', 1), mk('same', 1)).flashcardScores.c.box).toBe(1);
+  });
+
   it('does not let unstarted override learning', () => {
     const m = mergeStates(base({ mastery: { x: 'unstarted' } }), base({ mastery: { x: 'learning' } }));
     expect(m.mastery.x).toBe('learning');

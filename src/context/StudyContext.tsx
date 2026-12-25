@@ -8,48 +8,14 @@ import {
   CustomFlashcardItem,
   ContentPack,
 } from '../types';
-
-const STORAGE_KEY = 'sysdesign_study_state_v1';
-
-interface PersistedState {
-  mastery: Record<string, MasteryStatus>;
-  bookmarks: string[];
-  notes: Record<string, string>;
-  flashcardScores: Record<string, FlashcardReview>;
-  quizHistory: QuizAttempt[];
-  rubricChecks: Record<string, string[]>;
-  customTopics: CustomTopicItem[];
-  customFlashcards: CustomFlashcardItem[];
-  installedPacks: string[];
-  lastContentSync: string;
-}
-
-const VALID_MASTERY_STATUSES = new Set<MasteryStatus>(['unstarted', 'learning', 'mastered']);
-const RECOGNIZED_PERSISTED_KEYS: (keyof PersistedState)[] = [
-  'mastery',
-  'bookmarks',
-  'notes',
-  'flashcardScores',
-  'quizHistory',
-  'rubricChecks',
-  'customTopics',
-  'customFlashcards',
-  'installedPacks',
-  'lastContentSync',
-];
-
-const DEFAULT_PERSISTED_STATE: PersistedState = {
-  mastery: {},
-  bookmarks: [],
-  notes: {},
-  flashcardScores: {},
-  quizHistory: [],
-  rubricChecks: {},
-  customTopics: [],
-  customFlashcards: [],
-  installedPacks: [],
-  lastContentSync: '2026-11-11',
-};
+import {
+  STORAGE_KEY,
+  PersistedState,
+  DEFAULT_PERSISTED_STATE,
+  RECOGNIZED_PERSISTED_KEYS,
+  isPlainRecord,
+  sanitizePersistedState,
+} from '../lib/studyState';
 
 export interface StudyContextType {
   activeView: ViewId;
@@ -89,81 +55,6 @@ export interface StudyContextType {
 }
 
 const StudyContext = createContext<StudyContextType | undefined>(undefined);
-
-function isPlainRecord(val: unknown): val is Record<string, unknown> {
-  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
-}
-
-function sanitizePersistedState(
-  parsed: Record<string, unknown>,
-  fallbackSyncDate: string
-): PersistedState {
-  const mastery: Record<string, MasteryStatus> = {};
-  if (isPlainRecord(parsed.mastery)) {
-    for (const [k, v] of Object.entries(parsed.mastery)) {
-      if (typeof v === 'string' && VALID_MASTERY_STATUSES.has(v as MasteryStatus)) {
-        mastery[k] = v as MasteryStatus;
-      }
-    }
-  }
-
-  const bookmarks = Array.isArray(parsed.bookmarks)
-    ? Array.from(new Set(parsed.bookmarks.filter((b): b is string => typeof b === 'string')))
-    : [];
-
-  const notes: Record<string, string> = {};
-  if (isPlainRecord(parsed.notes)) {
-    for (const [k, v] of Object.entries(parsed.notes)) {
-      if (typeof v === 'string') {
-        notes[k] = v;
-      }
-    }
-  }
-
-  const flashcardScores: Record<string, FlashcardReview> = {};
-  if (isPlainRecord(parsed.flashcardScores)) {
-    for (const [k, v] of Object.entries(parsed.flashcardScores)) {
-      if (isPlainRecord(v) && typeof v.box === 'number' && Number.isFinite(v.box)) {
-        flashcardScores[k] = {
-          box: Math.max(1, Math.min(5, Math.round(v.box))),
-          lastReviewed:
-            typeof v.lastReviewed === 'string' ? v.lastReviewed : new Date().toISOString(),
-        };
-      }
-    }
-  }
-
-  const rubricChecks: Record<string, string[]> = {};
-  if (isPlainRecord(parsed.rubricChecks)) {
-    for (const [caseId, ids] of Object.entries(parsed.rubricChecks)) {
-      if (Array.isArray(ids)) {
-        rubricChecks[caseId] = Array.from(
-          new Set(ids.filter((item): item is string => typeof item === 'string'))
-        );
-      }
-    }
-  }
-
-  return {
-    mastery,
-    bookmarks,
-    notes,
-    flashcardScores,
-    quizHistory: Array.isArray(parsed.quizHistory) ? (parsed.quizHistory as QuizAttempt[]) : [],
-    rubricChecks,
-    customTopics: Array.isArray(parsed.customTopics)
-      ? (parsed.customTopics as CustomTopicItem[])
-      : [],
-    customFlashcards: Array.isArray(parsed.customFlashcards)
-      ? (parsed.customFlashcards as CustomFlashcardItem[])
-      : [],
-    installedPacks: Array.isArray(parsed.installedPacks)
-      ? Array.from(new Set(parsed.installedPacks.filter((p): p is string => typeof p === 'string')))
-      : [],
-    lastContentSync:
-      typeof parsed.lastContentSync === 'string' ? parsed.lastContentSync : fallbackSyncDate,
-  };
-}
 
 function loadPersistedState(): PersistedState {
   try {

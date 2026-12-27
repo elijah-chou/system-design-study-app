@@ -1,0 +1,30 @@
+{
+  "entities": {
+    "ProgressDocument": {
+      "title": "User Study Progress Document",
+      "description": "Singleton study progress snapshot stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Document schema version (currently 1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp of the latest save."
+        },
+        "state": {
+          "type": "object",
+          "description": "Serialized PersistedState containing mastery, bookmarks, notes, flashcardScores, quizHistory, rubricChecks, customTopics, customFlashcards, installedPacks, and lastContentSync."
+        }
+      },
+      "required": ["state", "schemaVersion", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/state/progress": {
+      "schema": "ProgressDocument",
+      "description": "Private study progress document owned exclusively by the authenticated user matching {uid}."
+    }
+  }
+}

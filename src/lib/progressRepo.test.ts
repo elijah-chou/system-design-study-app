@@ -7,7 +7,9 @@ const fs = vi.hoisted(() => ({
   onSnapshot: vi.fn(),
   serverTimestamp: vi.fn(() => 'SERVER_TS'),
 }));
+const fb = vi.hoisted(() => ({ getFirebaseAuth: vi.fn((): unknown => null) }));
 vi.mock('firebase/firestore', () => fs);
+vi.mock('./firebase', () => fb);
 
 import {
   loadProgress,
@@ -189,13 +191,70 @@ describe('subscribeProgress', () => {
     expect(onState).toHaveBeenCalledWith(expect.objectContaining({ bookmarks: ['a'] }));
   });
 
-  it('passes errors to the error callback', () => {
+  it('passes errors to the error callback and formats permission-denied as FirestoreErrorInfo', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onError = vi.fn();
     fs.onSnapshot.mockImplementation((_r: unknown, _n: unknown, err: (e: Error) => void) => {
-      err(new Error('denied'));
+      err(new Error('Missing or insufficient permissions.'));
       return vi.fn();
     });
+    fb.getFirebaseAuth.mockReturnValueOnce({
+      currentUser: {
+        uid: 'u1',
+        email: 'ada@example.com',
+        emailVerified: true,
+        isAnonymous: false,
+        tenantId: null,
+        providerData: [{ providerId: 'google.com', email: 'ada@example.com' }],
+      },
+    });
     subscribeProgress(db, 'u1', vi.fn(), onError);
-    expect(onError).toHaveBeenCalledWith(expect.any(Error));
+    const parsed = JSON.parse((onError.mock.calls[0][0] as Error).message) as Record<string, unknown>;
+    expect(parsed).toMatchObject({
+      error: 'Missing or insufficient permissions.',
+      operationType: 'get',
+      path: 'users/u1/state/progress',
+      authInfo: {
+        userId: 'u1',
+        email: 'ada@example.com',
+        emailVerified: true,
+        isAnonymous: false,
+        tenantId: null,
+        providerInfo: [{ providerId: 'google.com', email: 'ada@example.com' }],
+      },
+    });
+    errSpy.mockRestore();
+  });
+});
+
+describe('FirestoreErrorInfo wrapping on loadProgress and saveProgress', () => {
+  it('wraps permission-denied errors with null auth or null currentUser and preserves non-permission errors', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // 1. Permission-denied code with getFirebaseAuth() -> null
+    fb.getFirebaseAuth.mockReturnValueOnce(null);
+    fs.getDoc.mockRejectedValueOnce({ code: 'permission-denied', message: 'denied' });
+    await expect(loadProgress(db, 'u1')).rejects.toThrow(
+      /"operationType":"get","path":"users\/u1\/state\/progress"/
+    );
+
+    // 2. Permission-denied Error with auth.currentUser -> null on saveProgress
+    fb.getFirebaseAuth.mockReturnValueOnce({ currentUser: null });
+    fs.setDoc.mockRejectedValueOnce(
+      Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' })
+    );
+    await expect(saveProgress(db, 'u1', DEFAULT_PERSISTED_STATE)).rejects.toThrow(
+      /"operationType":"write".*"userId":null/
+    );
+
+    // 3. Non-permission Error and non-Error rejection pass through cleanly
+    const netErr = new Error('network offline');
+    fs.getDoc.mockRejectedValueOnce(netErr);
+    await expect(loadProgress(db, 'u1')).rejects.toBe(netErr);
+
+    fs.setDoc.mockRejectedValueOnce('raw string failure');
+    await expect(saveProgress(db, 'u1', DEFAULT_PERSISTED_STATE)).rejects.toThrow('raw string failure');
+
+    errSpy.mockRestore();
   });
 });

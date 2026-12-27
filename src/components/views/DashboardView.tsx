@@ -24,6 +24,7 @@ import {
   PackagePlus,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
+import { SignInBanner } from '../layout/SignInBanner';
 import { ViewId, BaseStudyItem } from '../../types';
 import { SOFTWARE_PATTERNS } from '../../data/softwarePatterns';
 import { DISTRIBUTED_PATTERNS } from '../../data/distributedPatterns';
@@ -294,6 +295,8 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-12">
+      <SignInBanner />
+
       {/* Hero Banner + Recommended Topic */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Left 7 cols: Overall Progress & Welcome */}

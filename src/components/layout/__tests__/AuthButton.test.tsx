@@ -3,8 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { AuthButton } from '../AuthButton';
 import type { AuthContextType } from '../../../context/AuthContext';
 
-const state = vi.hoisted(() => ({ value: {} as unknown }));
+const state = vi.hoisted(() => ({ value: {} as unknown, sync: 'idle' as string }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => state.value }));
+vi.mock('../../../context/CloudSyncContext', () => ({ useSyncStatus: () => state.sync }));
 
 const signIn = vi.fn();
 const signOut = vi.fn();
@@ -22,6 +23,7 @@ const set = (over: Partial<AuthContextType>) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.sync = 'idle';
 });
 
 describe('AuthButton', () => {
@@ -57,12 +59,18 @@ describe('AuthButton', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Sign-out failed');
   });
 
-  it('warns that progress is not synced before signing out', () => {
+  it.each([
+    ['idle', 'have not been saved'],
+    ['synced', 'is saved to your account'],
+    ['syncing', 'have not been saved'],
+    ['error', 'have not been saved'],
+  ])('sign-out confirmation reflects sync status %s', (sync, text) => {
+    state.sync = sync;
     set({ user: { uid: 'u', displayName: 'Ada', email: null, photoURL: null } });
     render(<AuthButton />);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out (Ada)' }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('not synced'));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining(text));
     confirm.mockRestore();
   });
 

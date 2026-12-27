@@ -192,8 +192,8 @@ system-design-study-app/
 - Optional repository secret: `CODECOV_TOKEN`.
 - Local: `npm test`, `npm run test:coverage`.
 
-## Optional: account sign-in (Firebase)
+## Optional: account sign-in & cloud sync (Firebase)
 
-Progress is stored in `localStorage` by default. To enable Google sign-in, copy `.env.example` to `.env.local` and fill in the `VITE_FIREBASE_*` values from your Firebase web app. Without them the app runs in local-only mode and the sign-in button is hidden. Never commit `.env.local`.
+Progress is stored in `localStorage` by default. To enable Google sign-in and cross-device Firestore sync (`users/{uid}/state/progress`), copy `.env.example` to `.env.local` and fill in the `VITE_FIREBASE_*` values from your Firebase web app (including `VITE_FIREBASE_FIRESTORE_DATABASE_ID` if using a named database). Without them the app runs in local-only mode and the sign-in button is hidden. Never commit `.env.local`.
 
-Signing out clears progress stored on the device.
+When signing in on a device that already has local progress while your account holds different progress, a dialog prompts you to either merge both or adopt the account snapshot. Subsequent edits sync automatically after a short debounce, and signing out clears progress stored on the device.

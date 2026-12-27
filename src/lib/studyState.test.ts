@@ -5,6 +5,7 @@ import {
   isDefaultState,
   mergeStates,
   sanitizePersistedState,
+  stableStringify,
 } from './studyState';
 
 const base = (over: Partial<PersistedState> = {}): PersistedState => ({
@@ -238,5 +239,37 @@ describe('sanitizePersistedState', () => {
     expect(s.mastery).toEqual({ b: 'mastered' });
     expect(s.bookmarks).toEqual(['x']);
     expect(s.lastContentSync).toBe('2030-01-01');
+  });
+});
+
+describe('stableStringify', () => {
+  it('ignores object key order but preserves array order', () => {
+    expect(stableStringify({ b: 1, a: { d: [2, 1], c: null } })).toBe(
+      stableStringify({ a: { c: null, d: [2, 1] }, b: 1 })
+    );
+    expect(stableStringify([1, 2])).not.toBe(stableStringify([2, 1]));
+  });
+
+  it('serializes primitives like JSON', () => {
+    expect(stableStringify('x')).toBe('"x"');
+    expect(stableStringify(3)).toBe('3');
+    expect(stableStringify(null)).toBe('null');
+    expect(stableStringify({ a: 'q"' })).toBe('{"a":"q\\""}');
+  });
+
+  it('treats default states with different key order as equal', () => {
+    const reordered = Object.fromEntries(Object.entries(DEFAULT_PERSISTED_STATE).reverse());
+    expect(stableStringify(reordered)).toBe(stableStringify(DEFAULT_PERSISTED_STATE));
+  });
+
+  it('omits undefined object keys, maps undefined array items to null, and treats class instances via JSON.stringify', () => {
+    expect(stableStringify({ b: undefined, a: 1 })).toBe('{"a":1}');
+    expect(stableStringify([1, undefined, 2])).toBe('[1,null,2]');
+    class FakeTimestamp {
+      toJSON() {
+        return '2026-01-01T00:00:00Z';
+      }
+    }
+    expect(stableStringify(new FakeTimestamp())).toBe('"2026-01-01T00:00:00Z"');
   });
 });

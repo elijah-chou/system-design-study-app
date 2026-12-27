@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
 import { AuthButton } from './AuthButton';
+import { useAuth } from '../../context/AuthContext';
+import { resetConfirmMessage } from '../../lib/confirmMessages';
 import { SOFTWARE_PATTERNS } from '../../data/softwarePatterns';
 import { DISTRIBUTED_PATTERNS } from '../../data/distributedPatterns';
 import { SYSTEM_TRADEOFFS } from '../../data/systemTradeoffs';
@@ -31,6 +33,7 @@ export const Navbar: React.FC = () => {
     isMobileNavOpen,
     setMobileNavOpen,
   } = useStudy();
+  const { user } = useAuth();
 
   const stats = useMemo(() => {
     const allIds = [
@@ -188,7 +191,7 @@ export const Navbar: React.FC = () => {
         <button
           type="button"
           onClick={() => {
-            if (window.confirm('Reset all local mastery progress, bookmarks, notes, and quiz scores?')) {
+            if (window.confirm(resetConfirmMessage(user !== null))) {
               resetProgress();
             }
           }}

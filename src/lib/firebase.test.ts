@@ -6,11 +6,15 @@ const appMocks = vi.hoisted(() => ({
   getApps: vi.fn((): unknown[] => []),
 }));
 const authMocks = vi.hoisted(() => ({ getAuth: vi.fn((app: unknown) => ({ app })) }));
+const storeMocks = vi.hoisted(() => ({
+  getFirestore: vi.fn((app: unknown, id?: string) => ({ app, id })),
+}));
 
 vi.mock('firebase/app', () => appMocks);
 vi.mock('firebase/auth', () => authMocks);
+vi.mock('firebase/firestore', () => storeMocks);
 
-import { getFirebaseAuth, readFirebaseConfig } from './firebase';
+import { getFirebaseAuth, getFirebaseDb, readFirebaseConfig } from './firebase';
 
 const FULL = {
   VITE_FIREBASE_API_KEY: 'key',
@@ -28,7 +32,11 @@ const REQUIRED_KEYS = [
   'VITE_FIREBASE_PROJECT_ID',
   'VITE_FIREBASE_APP_ID',
 ];
-const OPTIONAL_KEYS = ['VITE_FIREBASE_STORAGE_BUCKET', 'VITE_FIREBASE_MESSAGING_SENDER_ID'];
+const OPTIONAL_KEYS = [
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_FIRESTORE_DATABASE_ID',
+];
 beforeEach(() => {
   for (const key of [...REQUIRED_KEYS, ...OPTIONAL_KEYS]) vi.stubEnv(key, '');
 });
@@ -89,5 +97,31 @@ describe('getFirebaseAuth', () => {
     getFirebaseAuth(cfg);
     expect(appMocks.initializeApp).toHaveBeenCalledTimes(1);
     expect(authMocks.getAuth).toHaveBeenLastCalledWith({ name: 'existing-app' });
+  });
+});
+
+describe('getFirebaseDb', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    appMocks.getApps.mockReturnValue([]);
+  });
+
+  it('returns null when Firebase is not configured', () => {
+    expect(getFirebaseDb(null)).toBeNull();
+    expect(getFirebaseDb()).toBeNull();
+  });
+
+  it('uses the named database when configured', () => {
+    const cfg = readFirebaseConfig(FULL)!;
+    const db = getFirebaseDb(cfg, { VITE_FIREBASE_FIRESTORE_DATABASE_ID: 'named-db' });
+    expect(storeMocks.getFirestore).toHaveBeenCalledWith({ name: 'new-app' }, 'named-db');
+    expect(db).toEqual({ app: { name: 'new-app' }, id: 'named-db' });
+  });
+
+  it('falls back to the default database (env defaults to import.meta.env)', () => {
+    const cfg = readFirebaseConfig(FULL)!;
+    appMocks.getApps.mockReturnValue([{}]);
+    getFirebaseDb(cfg);
+    expect(storeMocks.getFirestore).toHaveBeenCalledWith({ name: 'existing-app' });
   });
 });

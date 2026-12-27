@@ -191,3 +191,9 @@ system-design-study-app/
 - **Deploy**: handled by Vercel's GitHub integration (every merge to `main` deploys to production; PRs get previews). No deploy workflow or Vercel token needed.
 - Optional repository secret: `CODECOV_TOKEN`.
 - Local: `npm test`, `npm run test:coverage`.
+
+## Optional: account sign-in (Firebase)
+
+Progress is stored in `localStorage` by default. To enable Google sign-in, copy `.env.example` to `.env.local` and fill in the `VITE_FIREBASE_*` values from your Firebase web app. Without them the app runs in local-only mode and the sign-in button is hidden. Never commit `.env.local`.
+
+Signing out clears progress stored on the device.

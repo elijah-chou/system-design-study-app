@@ -261,4 +261,15 @@ describe('stableStringify', () => {
     const reordered = Object.fromEntries(Object.entries(DEFAULT_PERSISTED_STATE).reverse());
     expect(stableStringify(reordered)).toBe(stableStringify(DEFAULT_PERSISTED_STATE));
   });
+
+  it('omits undefined object keys, maps undefined array items to null, and treats class instances via JSON.stringify', () => {
+    expect(stableStringify({ b: undefined, a: 1 })).toBe('{"a":1}');
+    expect(stableStringify([1, undefined, 2])).toBe('[1,null,2]');
+    class FakeTimestamp {
+      toJSON() {
+        return '2026-01-01T00:00:00Z';
+      }
+    }
+    expect(stableStringify(new FakeTimestamp())).toBe('"2026-01-01T00:00:00Z"');
+  });
 });

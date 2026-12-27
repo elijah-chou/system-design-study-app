@@ -391,6 +391,124 @@ describe('useCloudSync: autosave', () => {
     expect(repo.saveProgress).not.toHaveBeenCalled();
     expect(unsubscribe).toHaveBeenCalled();
   });
+
+  it('returns status to synced without saving when an edit is undone within the debounce window', async () => {
+    const { result } = await mount('u1');
+    act(() => result.current.study.toggleBookmark('a'));
+    expect(result.current.sync.status).toBe('syncing');
+    await advance(SAVE_DEBOUNCE_MS - 100);
+    act(() => result.current.study.toggleBookmark('a'));
+    expect(result.current.sync.status).toBe('synced');
+    await advance(SAVE_DEBOUNCE_MS * 2);
+    expect(repo.saveProgress).not.toHaveBeenCalled();
+  });
+
+  it('uploads the reverted state and ignores the stale echo when an edit is undone while save is in flight', async () => {
+    const firstSave = deferred<void>();
+    const { result } = await mount('u1');
+    repo.saveProgress.mockReturnValueOnce(firstSave.promise);
+
+    // 1. Add 'a' and let debounce fire so saveProgress(['a']) is in flight.
+    act(() => result.current.study.toggleBookmark('a'));
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(repo.saveProgress).toHaveBeenCalledTimes(1);
+
+    // 2. While saveProgress(['a']) is still in flight, undo 'a' back to [].
+    act(() => result.current.study.toggleBookmark('a'));
+    expect(result.current.study.bookmarks).toEqual([]);
+    expect(result.current.sync.status).toBe('syncing');
+
+    // 3. First save resolves and Firestore echoes ['a'] via onSnapshot — must NOT resurrect 'a'!
+    repo.saveProgress.mockResolvedValueOnce(undefined);
+    await act(async () => {
+      firstSave.resolve();
+    });
+    await settle();
+    expect(result.current.sync.status).toBe('syncing');
+    act(() => remoteCb(withBookmarks('a')));
+    expect(result.current.study.bookmarks).toEqual([]);
+
+    // 4. Follow-up debounce finishes and uploads [].
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(repo.saveProgress).toHaveBeenCalledTimes(2);
+    expect(repo.saveProgress).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'u1',
+      expect.objectContaining({ bookmarks: [] })
+    );
+    expect(result.current.sync.status).toBe('synced');
+  });
+
+  it('keeps syncing when a superseded in-flight save rejects while a newer edit is pending', async () => {
+    const firstSave = deferred<void>();
+    const { result } = await mount('u1');
+    repo.saveProgress.mockReturnValueOnce(firstSave.promise);
+
+    act(() => result.current.study.toggleBookmark('a'));
+    await advance(SAVE_DEBOUNCE_MS);
+    // Newer edit arrives while first save is still in flight (same session, cancelled = true).
+    act(() => result.current.study.toggleBookmark('b'));
+    repo.saveProgress.mockResolvedValueOnce(undefined);
+    await act(async () => {
+      firstSave.reject(new Error('transient'));
+    });
+    await settle();
+    expect(result.current.sync.status).toBe('syncing');
+
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(result.current.sync.status).toBe('synced');
+  });
+
+  it('recovers via retry() after an initial load failure or post-ready save/listener failure', async () => {
+    // 1. Initial load fails -> retry() re-runs initial load and reaches synced.
+    repo.loadProgress.mockRejectedValueOnce(new Error('offline'));
+    const { result } = await mount('u1');
+    expect(result.current.sync.status).toBe('error');
+    repo.loadProgress.mockResolvedValueOnce(withBookmarks('cloud'));
+    act(() => result.current.sync.retry());
+    await settle();
+    expect(result.current.study.bookmarks).toEqual(['cloud']);
+    expect(result.current.sync.status).toBe('synced');
+
+    // 2. Post-ready autosave fails -> retry() re-uploads unsaved local edit and re-subscribes.
+    repo.saveProgress.mockRejectedValueOnce(new Error('network'));
+    act(() => result.current.study.toggleBookmark('local'));
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(result.current.sync.status).toBe('error');
+
+    act(() => result.current.sync.retry());
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(repo.saveProgress).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'u1',
+      expect.objectContaining({ bookmarks: ['cloud', 'local'] })
+    );
+    expect(result.current.sync.status).toBe('synced');
+
+    // 3. Listener errors with no unsaved edits -> retry() re-subscribes and restores synced.
+    act(() => remoteErr(new Error('disconnected')));
+    expect(result.current.sync.status).toBe('error');
+    act(() => result.current.sync.retry());
+    await settle();
+    expect(result.current.sync.status).toBe('synced');
+  });
+
+  it('preserves local edits made while the merge prompt was open', async () => {
+    const hook = renderHook(useBoth, { wrapper });
+    act(() => hook.result.current.study.toggleBookmark('local-1'));
+    repo.loadProgress.mockResolvedValue(withBookmarks('cloud-1'));
+    authState.user = { uid: 'u1' };
+    hook.rerender();
+    await settle();
+    expect(hook.result.current.sync.pending).not.toBeNull();
+
+    // Edit occurs before resolveMerge('merge') is invoked
+    act(() => hook.result.current.study.toggleBookmark('local-2'));
+    await act(async () => {
+      await hook.result.current.sync.resolveMerge('merge');
+    });
+    expect(hook.result.current.study.bookmarks).toEqual(['local-1', 'local-2', 'cloud-1']);
+  });
 });
 
 describe('useCloudSync: remote changes', () => {
@@ -411,25 +529,29 @@ describe('useCloudSync: remote changes', () => {
     expect(result.current.sync.status).toBe('synced');
   });
 
-  it('merges remote changes with unsaved local edits and uploads the result', async () => {
+  it('merges remote changes with unsaved local edits without flashing synced before upload', async () => {
     const { result } = await mount('u1');
     act(() => result.current.study.toggleBookmark('local'));
     act(() => remoteCb(withBookmarks('remote')));
     expect(result.current.study.bookmarks).toEqual(['local', 'remote']);
+    expect(result.current.sync.status).toBe('syncing');
     await advance(SAVE_DEBOUNCE_MS);
     expect(repo.saveProgress).toHaveBeenLastCalledWith(
       expect.anything(),
       'u1',
       expect.objectContaining({ bookmarks: ['local', 'remote'] })
     );
+    expect(result.current.sync.status).toBe('synced');
   });
 
-  it('records a remote snapshot that already equals the local edits', async () => {
+  it('records a remote snapshot that already equals the local edits without a redundant save', async () => {
     const { result } = await mount('u1');
     act(() => result.current.study.toggleBookmark('x'));
     act(() => remoteCb(withBookmarks('x')));
     expect(result.current.study.bookmarks).toEqual(['x']);
     expect(result.current.sync.status).toBe('synced');
+    await advance(SAVE_DEBOUNCE_MS);
+    expect(repo.saveProgress).not.toHaveBeenCalled();
   });
 
   it('reports listener errors', async () => {

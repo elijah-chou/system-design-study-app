@@ -49,7 +49,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = {
 };
 
 export function isPlainRecord(val: unknown): val is Record<string, unknown> {
-  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+  return Boolean(val) && typeof val === 'object' && Object.getPrototypeOf(val) === Object.prototype;
 }
 
 export function sanitizePersistedState(
@@ -258,9 +258,12 @@ export function isDefaultState(state: PersistedState): boolean {
  * Array order is preserved. Input must be JSON-compatible.
  */
 export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => (v === undefined ? 'null' : stableStringify(v))).join(',')}]`;
+  }
   if (isPlainRecord(value)) {
     const body = Object.keys(value)
+      .filter((k) => value[k] !== undefined)
       .sort()
       .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`)
       .join(',');

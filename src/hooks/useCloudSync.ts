@@ -45,38 +45,42 @@ export function useCloudSync() {
   const [status, setStatus] = useState<SyncStatus>('idle');
   const [pending, setPending] = useState<PendingMerge | null>(null);
   const [readyUid, setReadyUid] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [syncAttempt, setSyncAttempt] = useState(0);
   const ready = uid !== null && readyUid === uid;
 
   const lastSynced = useRef<string | null>(null);
+  const inFlightKey = useRef<string | null>(null);
+  const sessionRef = useRef(0);
   const study = useRef({ exportStudyData, importStudyData });
   study.current = { exportStudyData, importStudyData };
-  const liveUid = useRef(uid);
-  liveUid.current = uid;
 
   const readLocal = () => parseLocal(study.current.exportStudyData());
   const apply = (state: PersistedState) => {
     study.current.importStudyData(JSON.stringify(state));
   };
 
-  // Initial load whenever the signed-in user changes.
+  // Initial load whenever the signed-in user changes (or retries after an initial load failure).
   useEffect(() => {
+    sessionRef.current += 1;
+    const session = sessionRef.current;
     setReadyUid(null);
     setPending(null);
     lastSynced.current = null;
+    inFlightKey.current = null;
     if (!db || !uid) {
       setStatus('idle');
       return undefined;
     }
-    let cancelled = false;
     setStatus('syncing');
     (async () => {
       try {
         const cloud = await loadProgress(db, uid);
-        if (cancelled) return;
+        if (sessionRef.current !== session) return;
         const local = readLocal();
         if (!cloud) {
           if (!isDefaultState(local)) await saveProgress(db, uid, local);
-          if (cancelled) return;
+          if (sessionRef.current !== session) return;
           lastSynced.current = stableStringify(local);
         } else if (isDefaultState(local) || stableStringify(local) === stableStringify(cloud)) {
           apply(cloud);
@@ -89,29 +93,41 @@ export function useCloudSync() {
         setReadyUid(uid);
         setStatus('synced');
       } catch {
-        if (!cancelled) setStatus('error');
+        if (sessionRef.current === session) setStatus('error');
       }
     })();
     return () => {
-      cancelled = true;
+      sessionRef.current += 1;
     };
-  }, [db, uid]);
+  }, [db, uid, loadAttempt]);
 
   // Debounced upload of local edits.
   useEffect(() => {
     if (!ready || !db || !uid) return undefined;
     const local = readLocal();
     const key = stableStringify(local);
-    if (key === lastSynced.current) return undefined;
+    if (key === lastSynced.current && inFlightKey.current === null) {
+      setStatus('synced');
+      return undefined;
+    }
     let cancelled = false;
+    const session = sessionRef.current;
     setStatus('syncing');
     const timer = setTimeout(async () => {
+      if (key === lastSynced.current && inFlightKey.current === null) {
+        setStatus('synced');
+        return;
+      }
+      inFlightKey.current = key;
       try {
         await saveProgress(db, uid, local);
-        if (cancelled) return;
+        if (sessionRef.current !== session) return;
         lastSynced.current = key;
-        setStatus('synced');
+        inFlightKey.current = null;
+        if (!cancelled) setStatus('synced');
       } catch {
+        if (sessionRef.current !== session) return;
+        inFlightKey.current = null;
         if (!cancelled) setStatus('error');
       }
     }, SAVE_DEBOUNCE_MS);
@@ -120,7 +136,7 @@ export function useCloudSync() {
       clearTimeout(timer);
     };
     // `exportStudyData` changes identity whenever progress changes.
-  }, [ready, db, uid, exportStudyData]);
+  }, [ready, db, uid, exportStudyData, syncAttempt]);
 
   // Live updates from other devices.
   useEffect(() => {
@@ -133,35 +149,50 @@ export function useCloudSync() {
         if (remoteKey === lastSynced.current) return;
         const local = readLocal();
         const localKey = stableStringify(local);
+        let nextKey = localKey;
         if (localKey !== remoteKey) {
-          apply(localKey === lastSynced.current ? remote : mergeStates(local, remote));
+          const next = localKey === lastSynced.current ? remote : mergeStates(local, remote);
+          nextKey = stableStringify(next);
+          apply(next);
         }
         lastSynced.current = remoteKey;
-        setStatus('synced');
+        setStatus(nextKey === remoteKey ? 'synced' : 'syncing');
       },
       () => setStatus('error')
     );
-  }, [ready, db, uid]);
+  }, [ready, db, uid, syncAttempt]);
 
   const resolveMerge = useCallback(
     async (choice: MergeChoice) => {
       if (!pending || !db || !uid) return;
+      const session = sessionRef.current;
       setStatus('syncing');
       try {
-        const next = choice === 'merge' ? mergeStates(pending.local, pending.cloud) : pending.cloud;
+        const next =
+          choice === 'merge'
+            ? mergeStates(mergeStates(pending.local, readLocal()), pending.cloud)
+            : pending.cloud;
         if (choice === 'merge') await saveProgress(db, uid, next);
-        if (liveUid.current !== uid) return; // signed out while saving
+        if (sessionRef.current !== session) return;
         apply(next);
         lastSynced.current = stableStringify(next);
         setPending(null);
         setReadyUid(uid);
         setStatus('synced');
       } catch {
-        if (liveUid.current === uid) setStatus('error');
+        if (sessionRef.current === session) setStatus('error');
       }
     },
     [pending, db, uid]
   );
 
-  return { status, pending, resolveMerge };
+  const retry = useCallback(() => {
+    if (ready) {
+      setSyncAttempt((n) => n + 1);
+    } else {
+      setLoadAttempt((n) => n + 1);
+    }
+  }, [ready]);
+
+  return { status, pending, resolveMerge, retry };
 }

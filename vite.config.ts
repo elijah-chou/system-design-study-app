@@ -35,7 +35,13 @@ export default defineConfig({
           // 'lucide-react' and swallow the icons chunk.
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) return 'vendor';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
-          if (id.includes('firebase-firestore') || id.includes('@firebase/firestore')) return 'firebase-firestore';
+          if (
+            id.includes('node_modules/firebase/firestore/') ||
+            id.includes('node_modules/@firebase/firestore/') ||
+            id.includes('node_modules/@firebase/webchannel-wrapper/')
+          ) {
+            return 'firebase-firestore';
+          }
           if (id.includes('node_modules/@firebase/') || id.includes('node_modules/firebase/')) return 'firebase-core';
           for (const [name, entries] of Object.entries(chunkEntries)) {
             if (name === 'vendor' || name === 'icons') continue;

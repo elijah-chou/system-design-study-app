@@ -40,9 +40,109 @@ describe('loadProgress', () => {
     expect(state?.bookmarks).toEqual(['x']);
   });
 
-  it('treats a document without a state map as empty progress', async () => {
-    fs.getDoc.mockResolvedValue({ exists: () => true, data: () => ({ state: 'nope' }) });
+  it('treats a document without a plain state map (or SDK class instance) as empty progress', async () => {
+    class FakeTimestamp {}
+    fs.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ state: 'nope' }) });
     await expect(loadProgress(db, 'u1')).resolves.toEqual(DEFAULT_PERSISTED_STATE);
+    fs.getDoc.mockResolvedValueOnce({
+      exists: () => true,
+      data: () => ({ state: new FakeTimestamp() }),
+    });
+    await expect(loadProgress(db, 'u1')).resolves.toEqual(DEFAULT_PERSISTED_STATE);
+  });
+
+  it('filters malformed quizHistory, customTopics, and customFlashcards items', async () => {
+    class FakeTimestamp {}
+    const validQuiz = { date: '2026-01-01T00:00:00Z', score: 8, total: 10, mode: 'diagnostic' };
+    const validTopicWithDiff = {
+      id: 't1',
+      title: 'Topic 1',
+      category: 'Cat',
+      summary: 'Sum',
+      tags: ['a'],
+      difficulty: 'Staff+',
+      createdAt: '2026-01-01',
+      domain: 'patterns',
+      keyTakeaways: ['k1'],
+      architecturalNotes: 'notes',
+      extraPoison: new FakeTimestamp(),
+    };
+    const validTopicBadDiff = {
+      ...validTopicWithDiff,
+      id: 't2',
+      difficulty: 'Bogus',
+    };
+    const validCard = {
+      id: 'fc1',
+      category: 'Core Trade-Offs',
+      difficulty: 'Advanced',
+      front: 'Q',
+      back: 'A',
+      keyTakeaway: 'K',
+      tags: ['tag'],
+    };
+
+    fs.getDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({
+        state: {
+          quizHistory: [
+            validQuiz,
+            null,
+            new FakeTimestamp(),
+            { date: 123, score: 1, total: 1, mode: 'm' },
+            { date: 'd', score: Number.NaN, total: 1, mode: 'm' },
+            { date: 'd', score: 1, total: Number.POSITIVE_INFINITY, mode: 'm' },
+            { date: 'd', score: 1, total: 1, mode: null },
+          ],
+          customTopics: [
+            validTopicWithDiff,
+            validTopicBadDiff,
+            null,
+            { id: 'bad-domain', title: 'T', category: 'C', summary: 'S', tags: [], createdAt: 'd', domain: 'invalid', keyTakeaways: [], architecturalNotes: '' },
+            { id: 'bad-tags', title: 'T', category: 'C', summary: 'S', tags: [1], createdAt: 'd', domain: 'patterns', keyTakeaways: [], architecturalNotes: '' },
+            { id: 'missing-title' },
+          ],
+          customFlashcards: [
+            validCard,
+            null,
+            { ...validCard, id: 'bad-cat', category: 'Unknown' },
+            { ...validCard, id: 'bad-diff', difficulty: 'Unknown' },
+            { ...validCard, id: 'bad-tags', tags: [42] },
+            { id: 'missing-fields' },
+          ],
+        },
+      }),
+    });
+
+    const state = await loadProgress(db, 'u1');
+    expect(state?.quizHistory).toEqual([validQuiz]);
+    expect(state?.customTopics).toEqual([
+      {
+        id: 't1',
+        title: 'Topic 1',
+        category: 'Cat',
+        summary: 'Sum',
+        tags: ['a'],
+        difficulty: 'Staff+',
+        createdAt: '2026-01-01',
+        domain: 'patterns',
+        keyTakeaways: ['k1'],
+        architecturalNotes: 'notes',
+      },
+      {
+        id: 't2',
+        title: 'Topic 1',
+        category: 'Cat',
+        summary: 'Sum',
+        tags: ['a'],
+        createdAt: '2026-01-01',
+        domain: 'patterns',
+        keyTakeaways: ['k1'],
+        architecturalNotes: 'notes',
+      },
+    ]);
+    expect(state?.customFlashcards).toEqual([{ ...validCard, isCustom: true }]);
   });
 });
 

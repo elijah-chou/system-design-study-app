@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
+import { AuthButton } from './AuthButton';
 import { SOFTWARE_PATTERNS } from '../../data/softwarePatterns';
 import { DISTRIBUTED_PATTERNS } from '../../data/distributedPatterns';
 import { SYSTEM_TRADEOFFS } from '../../data/systemTradeoffs';
@@ -198,6 +199,8 @@ export const Navbar: React.FC = () => {
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      <AuthButton />
     </header>
   );
 };

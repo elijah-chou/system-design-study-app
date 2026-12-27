@@ -251,3 +251,20 @@ export function isDefaultState(state: PersistedState): boolean {
     state.installedPacks.length === 0
   );
 }
+
+/**
+ * JSON.stringify with object keys sorted recursively, so two structurally equal
+ * states compare equal regardless of key order (Firestore returns map keys sorted).
+ * Array order is preserved. Input must be JSON-compatible.
+ */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (isPlainRecord(value)) {
+    const body = Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`)
+      .join(',');
+    return `{${body}}`;
+  }
+  return JSON.stringify(value);
+}

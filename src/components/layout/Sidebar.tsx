@@ -17,6 +17,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
+import { useAuth } from '../../context/AuthContext';
+import { resetConfirmMessage } from '../../lib/confirmMessages';
 import { ViewId } from '../../types';
 import { SOFTWARE_PATTERNS } from '../../data/softwarePatterns';
 import { DISTRIBUTED_PATTERNS } from '../../data/distributedPatterns';
@@ -49,6 +51,7 @@ export const Sidebar: React.FC = () => {
     setMobileNavOpen,
     resetProgress,
   } = useStudy();
+  const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const closeDrawerBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -316,11 +319,7 @@ export const Sidebar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      'Reset all local mastery progress, bookmarks, notes, and quiz scores?'
-                    )
-                  ) {
+                  if (window.confirm(resetConfirmMessage(user !== null))) {
                     resetProgress();
                     setMobileNavOpen(false);
                   }

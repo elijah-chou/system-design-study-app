@@ -91,6 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setError('Sign-out failed. Your progress was kept.');
       return;
     }
+    setUser(null);
     resetProgress();
   }, [auth, resetProgress]);
 

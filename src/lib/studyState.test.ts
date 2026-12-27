@@ -5,6 +5,7 @@ import {
   isDefaultState,
   mergeStates,
   sanitizePersistedState,
+  stableStringify,
 } from './studyState';
 
 const base = (over: Partial<PersistedState> = {}): PersistedState => ({
@@ -238,5 +239,26 @@ describe('sanitizePersistedState', () => {
     expect(s.mastery).toEqual({ b: 'mastered' });
     expect(s.bookmarks).toEqual(['x']);
     expect(s.lastContentSync).toBe('2030-01-01');
+  });
+});
+
+describe('stableStringify', () => {
+  it('ignores object key order but preserves array order', () => {
+    expect(stableStringify({ b: 1, a: { d: [2, 1], c: null } })).toBe(
+      stableStringify({ a: { c: null, d: [2, 1] }, b: 1 })
+    );
+    expect(stableStringify([1, 2])).not.toBe(stableStringify([2, 1]));
+  });
+
+  it('serializes primitives like JSON', () => {
+    expect(stableStringify('x')).toBe('"x"');
+    expect(stableStringify(3)).toBe('3');
+    expect(stableStringify(null)).toBe('null');
+    expect(stableStringify({ a: 'q"' })).toBe('{"a":"q\\""}');
+  });
+
+  it('treats default states with different key order as equal', () => {
+    const reordered = Object.fromEntries(Object.entries(DEFAULT_PERSISTED_STATE).reverse());
+    expect(stableStringify(reordered)).toBe(stableStringify(DEFAULT_PERSISTED_STATE));
   });
 });

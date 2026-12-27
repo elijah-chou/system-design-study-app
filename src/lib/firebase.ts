@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -25,9 +26,25 @@ export function readFirebaseConfig(env: EnvLike = import.meta.env): FirebaseOpti
   };
 }
 
+function getFirebaseApp(config: FirebaseOptions) {
+  return getApps().length > 0 ? getApp() : initializeApp(config);
+}
+
 /** The Firebase Auth instance, or `null` when Firebase is not configured. */
 export function getFirebaseAuth(config: FirebaseOptions | null = readFirebaseConfig()): Auth | null {
+  return config ? getAuth(getFirebaseApp(config)) : null;
+}
+
+/**
+ * The Firestore instance (the named database from `VITE_FIREBASE_FIRESTORE_DATABASE_ID`,
+ * else the default one), or `null` when Firebase is not configured.
+ */
+export function getFirebaseDb(
+  config: FirebaseOptions | null = readFirebaseConfig(),
+  env: EnvLike = import.meta.env
+): Firestore | null {
   if (!config) return null;
-  const app = getApps().length > 0 ? getApp() : initializeApp(config);
-  return getAuth(app);
+  const app = getFirebaseApp(config);
+  const databaseId = env.VITE_FIREBASE_FIRESTORE_DATABASE_ID;
+  return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 }

@@ -1,9 +1,12 @@
 import React from 'react';
 import { LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSyncStatus } from '../../context/CloudSyncContext';
+import { signOutConfirmMessage } from '../../lib/confirmMessages';
 
 export const AuthButton: React.FC = () => {
   const { user, loading, configured, error, signIn, signOut } = useAuth();
+  const syncStatus = useSyncStatus();
 
   if (!configured || loading) return null;
 
@@ -43,13 +46,7 @@ export const AuthButton: React.FC = () => {
       <button
         type="button"
         onClick={() => {
-          if (
-            window.confirm(
-              'Sign out? Your progress is not synced to your account yet, so notes, bookmarks, ' +
-                'custom content and quiz scores stored on this device will be permanently cleared. ' +
-                'Export your data first if you want a backup.'
-            )
-          ) {
+          if (window.confirm(signOutConfirmMessage(syncStatus))) {
             void signOut();
           }
         }}

@@ -1,0 +1,281 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection Path: /users/{uid}/state
+// Document ID: progress (singleton document per user: /users/{uid}/state/progress)
+// Top-Level Fields (exact keys: ['state', 'schemaVersion', 'updatedAt']):
+//   - schemaVersion: int (required, must equal 1) - document schema version
+//   - updatedAt: timestamp (required, must equal request.time via serverTimestamp()) - server write timestamp
+//   - state: map (required, exact 10 keys of PersistedState):
+//       - mastery: map<string, 'unstarted' | 'learning' | 'mastered'> (required, size <= 500)
+//       - bookmarks: list<string> (required, unique IDs, size <= 500, item length 1..200)
+//       - notes: map<string, string> (required, size <= 500)
+//       - flashcardScores: map<string, { box: number, lastReviewed: string }> (required, size <= 1000)
+//       - quizHistory: list<QuizAttempt> (required, size <= 50, matching MAX_QUIZ_HISTORY = 50)
+//           QuizAttempt: { date: string (1..64), score: number (0..total), total: number (0..10000), mode: string (1..100) }
+//       - rubricChecks: map<string, list<string>> (required, size <= 100)
+//       - customTopics: list<CustomTopicItem> (required, size <= 200)
+//           CustomTopicItem: {
+//             id: string (1..200), title: string (1..300), category: string (1..200),
+//             summary: string (1..5000), tags: list<string> (size <= 50),
+//             difficulty?: 'Fundamental' | 'Intermediate' | 'Advanced' | 'Staff+',
+//             createdAt: string (1..64), domain: 'patterns' | 'tradeoffs' | 'matrices' | 'cases',
+//             keyTakeaways: list<string> (size <= 50), architecturalNotes: string (0..20000)
+//           }
+//       - customFlashcards: list<CustomFlashcardItem> (required, size <= 500)
+//           CustomFlashcardItem: {
+//             id: string (1..200),
+//             category: 'GoF Patterns' | 'Distributed Patterns' | 'Core Trade-Offs' | 'Databases & Queues' | 'Latency & Scale Math' | 'Case Studies',
+//             difficulty: 'Fundamental' | 'Intermediate' | 'Advanced' | 'Staff+',
+//             front: string (1..5000), back: string (1..10000), keyTakeaway: string (0..2000),
+//             tags: list<string> (size <= 50), isCustom?: bool
+//           }
+//       - installedPacks: list<string> (required, unique pack IDs, size <= 50, item length 1..200)
+//       - lastContentSync: string (required, length 1..40)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// Path: /users/{uid}/state/progress
+//   - get: owner only (request.auth != null && request.auth.uid == uid)
+//   - list: denied (no collection queries used by the app)
+//   - create: owner only + isValidProgressDoc(request.resource.data)
+//   - update: owner only + isValidProgressDoc(request.resource.data)
+//   - delete: denied (app resets progress by overwriting with default state)
+//
+// All other paths (/{document=**}, /users, /users/{uid}, /users/{uid}/state/{otherId}):
+//   - get, list, create, update, delete: denied by default
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data is map && data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data is map && data.keys().hasOnly(fields);
+    }
+
+    function isValidBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidMapSize(val, maxEntries) {
+      return val is map && val.size() <= maxEntries;
+    }
+
+    function isValidStringListEnds(items, minElemLen, maxElemLen) {
+      return items is list
+        && (items.size() == 0
+          || (isValidBoundedString(items[0], minElemLen, maxElemLen)
+            && isValidBoundedString(items[items.size() - 1], minElemLen, maxElemLen)));
+    }
+
+    function isValidUniqueIdList(items, maxItems, maxElemLen) {
+      return items is list
+        && items.size() <= maxItems
+        && items.toSet().size() == items.size()
+        && isValidStringListEnds(items, 1, maxElemLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidQuizAttempt(item) {
+      let fields = ['date', 'score', 'total', 'mode'];
+      return hasRequiredFields(item, fields)
+        && hasOnlyAllowedFields(item, fields)
+        && isValidBoundedString(item.date, 1, 64)
+        && isValidBoundedString(item.mode, 1, 100)
+        && item.score is number
+        && item.score >= 0
+        && item.score <= 10000
+        && item.total is number
+        && item.total >= 0
+        && item.total <= 10000
+        && item.score <= item.total;
+    }
+
+    function isValidQuizHistoryList(items) {
+      return items is list
+        && items.size() <= 50
+        && (items.size() == 0
+          || (isValidQuizAttempt(items[0])
+            && isValidQuizAttempt(items[items.size() - 1])));
+    }
+
+    function isValidCustomTopic(item) {
+      let required = [
+        'id',
+        'title',
+        'category',
+        'summary',
+        'tags',
+        'createdAt',
+        'domain',
+        'keyTakeaways',
+        'architecturalNotes'
+      ];
+      let allowed = [
+        'id',
+        'title',
+        'category',
+        'summary',
+        'tags',
+        'difficulty',
+        'createdAt',
+        'domain',
+        'keyTakeaways',
+        'architecturalNotes'
+      ];
+      return hasRequiredFields(item, required)
+        && hasOnlyAllowedFields(item, allowed)
+        && isValidBoundedString(item.id, 1, 200)
+        && isValidBoundedString(item.title, 1, 300)
+        && isValidBoundedString(item.category, 1, 200)
+        && isValidBoundedString(item.summary, 1, 5000)
+        && isValidBoundedString(item.createdAt, 1, 64)
+        && isValidBoundedString(item.architecturalNotes, 0, 20000)
+        && item.domain in ['patterns', 'tradeoffs', 'matrices', 'cases']
+        && (!('difficulty' in item)
+          || item.difficulty in ['Fundamental', 'Intermediate', 'Advanced', 'Staff+'])
+        && item.tags is list
+        && item.tags.size() <= 50
+        && isValidStringListEnds(item.tags, 0, 100)
+        && item.keyTakeaways is list
+        && item.keyTakeaways.size() <= 50
+        && isValidStringListEnds(item.keyTakeaways, 0, 1000);
+    }
+
+    function isValidCustomTopicList(items) {
+      return items is list
+        && items.size() <= 200
+        && (items.size() == 0
+          || (isValidCustomTopic(items[0])
+            && isValidCustomTopic(items[items.size() - 1])));
+    }
+
+    function isValidCustomFlashcard(item) {
+      let required = [
+        'id',
+        'category',
+        'difficulty',
+        'front',
+        'back',
+        'keyTakeaway',
+        'tags'
+      ];
+      let allowed = [
+        'id',
+        'category',
+        'difficulty',
+        'front',
+        'back',
+        'keyTakeaway',
+        'tags',
+        'isCustom'
+      ];
+      return hasRequiredFields(item, required)
+        && hasOnlyAllowedFields(item, allowed)
+        && isValidBoundedString(item.id, 1, 200)
+        && item.category in [
+          'GoF Patterns',
+          'Distributed Patterns',
+          'Core Trade-Offs',
+          'Databases & Queues',
+          'Latency & Scale Math',
+          'Case Studies'
+        ]
+        && item.difficulty in ['Fundamental', 'Intermediate', 'Advanced', 'Staff+']
+        && isValidBoundedString(item.front, 1, 5000)
+        && isValidBoundedString(item.back, 1, 10000)
+        && isValidBoundedString(item.keyTakeaway, 0, 2000)
+        && item.tags is list
+        && item.tags.size() <= 50
+        && isValidStringListEnds(item.tags, 0, 100)
+        && (!('isCustom' in item) || item.isCustom is bool);
+    }
+
+    function isValidCustomFlashcardList(items) {
+      return items is list
+        && items.size() <= 500
+        && (items.size() == 0
+          || (isValidCustomFlashcard(items[0])
+            && isValidCustomFlashcard(items[items.size() - 1])));
+    }
+
+    function isValidPersistedState(state) {
+      let stateFields = [
+        'mastery',
+        'bookmarks',
+        'notes',
+        'flashcardScores',
+        'quizHistory',
+        'rubricChecks',
+        'customTopics',
+        'customFlashcards',
+        'installedPacks',
+        'lastContentSync'
+      ];
+      return hasRequiredFields(state, stateFields)
+        && hasOnlyAllowedFields(state, stateFields)
+        && isValidMapSize(state.mastery, 500)
+        && isValidUniqueIdList(state.bookmarks, 500, 200)
+        && isValidMapSize(state.notes, 500)
+        && isValidMapSize(state.flashcardScores, 1000)
+        && isValidQuizHistoryList(state.quizHistory)
+        && isValidMapSize(state.rubricChecks, 100)
+        && isValidCustomTopicList(state.customTopics)
+        && isValidCustomFlashcardList(state.customFlashcards)
+        && isValidUniqueIdList(state.installedPacks, 50, 200)
+        && isValidBoundedString(state.lastContentSync, 1, 40);
+    }
+
+    function isValidProgressDoc(data) {
+      let docFields = ['state', 'schemaVersion', 'updatedAt'];
+      return hasRequiredFields(data, docFields)
+        && hasOnlyAllowedFields(data, docFields)
+        && data.schemaVersion is int
+        && data.schemaVersion == 1
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && isValidPersistedState(data.state);
+    }
+
+    // ===============================================================
+    // Access Rules
+    // ===============================================================
+
+    match /users/{uid}/state/progress {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidProgressDoc(request.resource.data);
+      allow update: if isOwner(uid) && isValidProgressDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

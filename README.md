@@ -194,6 +194,37 @@ system-design-study-app/
 
 ## Optional: account sign-in & cloud sync (Firebase)
 
-Progress is stored in `localStorage` by default. To enable Google sign-in and cross-device Firestore sync (`users/{uid}/state/progress`), copy `.env.example` to `.env.local` and fill in the `VITE_FIREBASE_*` values from your Firebase web app (including `VITE_FIREBASE_FIRESTORE_DATABASE_ID` if using a named database). Without them the app runs in local-only mode and the sign-in button is hidden. Never commit `.env.local`.
+Progress is stored in `localStorage` by default. When Firebase is configured, users can optionally sign in with Google to sync progress across devices in Firestore (`users/{uid}/state/progress`), while anonymous/offline usage continues seamlessly via `localStorage`.
 
-When signing in on a device that already has local progress while your account holds different progress, a dialog prompts you to either merge both or adopt the account snapshot. Subsequent edits sync automatically after a short debounce, and signing out clears progress stored on the device.
+### 1. Environment variables (local & Vercel)
+
+Copy `.env.example` to `.env.local` for local development (never commit `.env.local`), and configure the same variables in your **Vercel Project Settings -> Environment Variables** (`Production` and `Preview`):
+
+```bash
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+VITE_FIREBASE_FIRESTORE_DATABASE_ID=
+```
+
+When any required variable (`API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `APP_ID`) is unset, the app runs in local-only mode and hides sign-in controls.
+
+### 2. Firebase Auth & Firestore setup
+
+1. **Authentication**: Enable **Google** sign-in in Firebase Auth and ensure `localhost` plus your production Vercel domain (e.g. `system-design-study-app.vercel.app`) are listed under **Authorized domains**.
+2. **Firestore Security Rules** ([`firestore.rules`](firestore.rules), mapped in [`firebase.json`](firebase.json) and documented in [`firebase-blueprint.json`](firebase-blueprint.json)): Restrict access strictly to each authenticated user's own `users/{uid}/state/progress` document with schema, server-timestamp, and size validation:
+   ```bash
+   gcloud alpha firebase security-rules release "cloud.firestore/<DATABASE_ID>" \
+     --source=firestore.rules \
+     --project="<PROJECT_ID>" \
+     --quiet
+   ```
+
+### 3. Sync & sign-out behavior
+
+- **First sign-in conflict prompt**: If both the device and your Google account hold differing progress, a modal dialog lets you **Merge both** (highest mastery, unioned bookmarks/packs/custom items, longer note, latest flashcard reviews, newest 50 quiz attempts) or **Use account only**.
+- **Autosave & live updates**: Subsequent edits debounce (`1.5s`) to Firestore and sync live across open tabs/devices.
+- **Sign-out**: Clears progress stored on the device after confirmation (warning first if any recent changes have not yet reached your account).

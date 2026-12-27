@@ -48,6 +48,24 @@ describe('AuthButton', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Sign-in failed');
   });
 
+  it('shows a sign-out error alongside the signed-in controls', () => {
+    set({
+      user: { uid: 'u', displayName: 'Ada', email: null, photoURL: null },
+      error: 'Sign-out failed. Your progress was kept.',
+    });
+    render(<AuthButton />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-out failed');
+  });
+
+  it('warns that progress is not synced before signing out', () => {
+    set({ user: { uid: 'u', displayName: 'Ada', email: null, photoURL: null } });
+    render(<AuthButton />);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out (Ada)' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('not synced'));
+    confirm.mockRestore();
+  });
+
   it.each([
     [{ displayName: 'Ada', email: 'a@x.dev' }, 'Ada'],
     [{ displayName: null, email: 'a@x.dev' }, 'a@x.dev'],
@@ -64,11 +82,11 @@ describe('AuthButton', () => {
     const confirm = vi.spyOn(window, 'confirm');
 
     confirm.mockReturnValueOnce(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(signOut).not.toHaveBeenCalled();
 
     confirm.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(signOut).toHaveBeenCalledTimes(1);
     confirm.mockRestore();
   });

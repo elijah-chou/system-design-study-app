@@ -28,8 +28,9 @@ const REQUIRED_KEYS = [
   'VITE_FIREBASE_PROJECT_ID',
   'VITE_FIREBASE_APP_ID',
 ];
+const OPTIONAL_KEYS = ['VITE_FIREBASE_STORAGE_BUCKET', 'VITE_FIREBASE_MESSAGING_SENDER_ID'];
 beforeEach(() => {
-  for (const key of REQUIRED_KEYS) vi.stubEnv(key, '');
+  for (const key of [...REQUIRED_KEYS, ...OPTIONAL_KEYS]) vi.stubEnv(key, '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -61,7 +62,7 @@ describe('readFirebaseConfig', () => {
     expect(readFirebaseConfig({ ...FULL, [key]: undefined })).toBeNull();
   });
 
-  it('defaults to import.meta.env (unset in tests) and so is unconfigured', () => {
+  it('defaults to import.meta.env (stubbed empty here) and so is unconfigured', () => {
     expect(readFirebaseConfig()).toBeNull();
   });
 });

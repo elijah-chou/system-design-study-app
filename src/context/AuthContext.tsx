@@ -23,7 +23,7 @@ export interface AuthContextType {
   configured: boolean;
   error: string | null;
   signIn: () => Promise<void>;
-  /** Signs out and clears progress stored on this device. */
+  /** Signs out and clears progress stored on this device. Never rejects; failures set `error`. */
   signOut: () => Promise<void>;
 }
 
@@ -49,19 +49,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!auth) return undefined;
-    return onAuthStateChanged(auth, (fbUser) => {
-      setUser(
-        fbUser
-          ? {
-              uid: fbUser.uid,
-              displayName: fbUser.displayName,
-              email: fbUser.email,
-              photoURL: fbUser.photoURL,
-            }
-          : null
-      );
-      setLoading(false);
-    });
+    return onAuthStateChanged(
+      auth,
+      (fbUser) => {
+        setUser(
+          fbUser
+            ? {
+                uid: fbUser.uid,
+                displayName: fbUser.displayName,
+                email: fbUser.email,
+                photoURL: fbUser.photoURL,
+              }
+            : null
+        );
+        setLoading(false);
+      },
+      () => setLoading(false)
+    );
   }, [auth]);
 
   const signIn = useCallback(async () => {
@@ -70,7 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
     } catch (e) {
-      const code = (e as { code?: string }).code ?? '';
+      const code = (e as { code?: string } | null | undefined)?.code ?? '';
       if (!POPUP_DISMISSED_CODES.has(code)) {
         setError('Sign-in failed. Please try again.');
       }
@@ -79,7 +83,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     if (!auth) return;
-    await firebaseSignOut(auth);
+    setError(null);
+    try {
+      await firebaseSignOut(auth);
+    } catch {
+      // Keep local progress: the user is still signed in.
+      setError('Sign-out failed. Your progress was kept.');
+      return;
+    }
     resetProgress();
   }, [auth, resetProgress]);
 

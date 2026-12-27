@@ -158,13 +158,42 @@ describe('AuthProvider (configured)', () => {
     await waitFor(() => expect(study.bookmarks).toEqual([]));
   });
 
-  it('keeps local progress if Firebase sign-out fails', async () => {
+  it('keeps local progress and reports an error if Firebase sign-out fails', async () => {
     fb.signOut.mockRejectedValueOnce(new Error('offline'));
     renderTree();
     act(() => study.toggleBookmark('some-topic'));
     await act(async () => {
-      await expect(auth.signOut()).rejects.toThrow('offline');
+      await auth.signOut();
     });
     expect(study.bookmarks).toEqual(['some-topic']);
+    expect(auth.error).toBe('Sign-out failed. Your progress was kept.');
+
+    await act(async () => {
+      await auth.signOut();
+    });
+    expect(auth.error).toBeNull();
+  });
+
+  it('handles a null rejection value from sign-in', async () => {
+    fb.signInWithPopup.mockRejectedValueOnce(null);
+    renderTree();
+    await act(async () => {
+      await auth.signIn();
+    });
+    expect(auth.error).toBe('Sign-in failed. Please try again.');
+  });
+
+  it('stops loading if the auth listener errors', () => {
+    let onError!: () => void;
+    fb.onAuthStateChanged.mockImplementation(
+      (_a: unknown, _ok: unknown, err: () => void) => {
+        onError = err;
+        return unsubscribe;
+      }
+    );
+    renderTree();
+    expect(screen.getByTestId('state')).toHaveTextContent('loading');
+    act(() => onError());
+    expect(screen.getByTestId('state')).toHaveTextContent('anon');
   });
 });

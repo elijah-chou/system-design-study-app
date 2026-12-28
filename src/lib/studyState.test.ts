@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_PERSISTED_STATE,
+  MAX_FLASHCARD_SCORES,
+  MAX_MAP_ENTRIES,
+  MAX_RUBRIC_CASES,
   PersistedState,
   isDefaultState,
   mergeStates,
+  sanitizeContentPack,
   sanitizePersistedState,
   stableStringify,
 } from './studyState';
+import type { ContentPack } from '../types';
 
 const base = (over: Partial<PersistedState> = {}): PersistedState => ({
   ...DEFAULT_PERSISTED_STATE,
@@ -231,14 +236,184 @@ describe('sanitizePersistedState', () => {
     expect(s.installedPacks).toEqual([]);
   });
 
-  it('drops invalid values and falls back for the sync date', () => {
+  it('drops invalid values and falls back for empty or oversized sync dates', () => {
     const s = sanitizePersistedState(
-      { mastery: { a: 'bogus', b: 'mastered' }, bookmarks: ['x', 'x', 1], lastContentSync: 5 },
+      {
+        mastery: { a: 'bogus', b: 'mastered' },
+        bookmarks: ['x', 'x', '', 'y'.repeat(201), 1],
+        installedPacks: ['p1', '', 'z'.repeat(201)],
+        lastContentSync: '',
+      },
       '2030-01-01'
     );
     expect(s.mastery).toEqual({ b: 'mastered' });
     expect(s.bookmarks).toEqual(['x']);
+    expect(s.installedPacks).toEqual(['p1']);
     expect(s.lastContentSync).toBe('2030-01-01');
+  });
+
+  it('caps mastery, notes, flashcardScores, rubricChecks, and validates nested items to Firestore limits', () => {
+    const mastery = Object.fromEntries(
+      Array.from({ length: MAX_MAP_ENTRIES + 5 }, (_, i) => [`m${i}`, 'learning'])
+    );
+    const notes = Object.fromEntries(
+      Array.from({ length: MAX_MAP_ENTRIES + 5 }, (_, i) => [`n${i}`, 'note'])
+    );
+    const flashcardScores = Object.fromEntries(
+      Array.from({ length: MAX_FLASHCARD_SCORES + 5 }, (_, i) => [
+        `fc${i}`,
+        { box: 3, lastReviewed: '2026-01-01' },
+      ])
+    );
+    const rubricChecks = Object.fromEntries(
+      Array.from({ length: MAX_RUBRIC_CASES + 5 }, (_, i) => [`case${i}`, ['r1', '']])
+    );
+
+    const s = sanitizePersistedState(
+      {
+        mastery,
+        notes,
+        flashcardScores,
+        rubricChecks,
+        quizHistory: [
+          { date: '2026-01-01', score: 5, total: 10, mode: 'all', extra: 1 },
+          { date: '2026-01-01', score: 11, total: 10, mode: 'gt-total' },
+          { date: '2026-01-01', score: -1, total: 10, mode: 'neg' },
+          { date: '2026-01-01', score: 1, total: 10001, mode: 'too-big' },
+          { date: '', score: 1, total: 1, mode: 'empty-date' },
+          null,
+        ],
+        customTopics: [
+          {
+            id: 't1',
+            title: 'Valid',
+            category: 'Cat',
+            summary: 'Summary',
+            tags: ['tag'],
+            difficulty: 'Staff+',
+            createdAt: '2026-01-01',
+            domain: 'patterns',
+            keyTakeaways: ['k1'],
+            architecturalNotes: '',
+            extraKey: 'stripped',
+          },
+          {
+            id: 't-bad-tags',
+            title: 'Bad',
+            category: 'Cat',
+            summary: 'Summary',
+            tags: ['x'.repeat(101)],
+            createdAt: '2026-01-01',
+            domain: 'patterns',
+            keyTakeaways: [],
+            architecturalNotes: '',
+          },
+          null,
+        ],
+        customFlashcards: [
+          {
+            id: 'f1',
+            category: 'Core Trade-Offs',
+            difficulty: 'Fundamental',
+            front: 'Q',
+            back: 'A',
+            keyTakeaway: '',
+            tags: ['t'],
+            extraKey: 'stripped',
+          },
+          {
+            id: 'f-bad',
+            category: 'Core Trade-Offs',
+            difficulty: 'Fundamental',
+            front: '',
+            back: 'A',
+            keyTakeaway: '',
+            tags: [],
+          },
+          null,
+        ],
+        lastContentSync: '2026-05-01',
+      },
+      '2030-01-01'
+    );
+
+    expect(Object.keys(s.mastery)).toHaveLength(MAX_MAP_ENTRIES);
+    expect(Object.keys(s.notes)).toHaveLength(MAX_MAP_ENTRIES);
+    expect(Object.keys(s.flashcardScores)).toHaveLength(MAX_FLASHCARD_SCORES);
+    expect(Object.keys(s.rubricChecks)).toHaveLength(MAX_RUBRIC_CASES);
+    expect(s.rubricChecks.case0).toEqual(['r1']);
+    expect(s.quizHistory).toEqual([{ date: '2026-01-01', score: 5, total: 10, mode: 'all' }]);
+    expect(s.customTopics).toHaveLength(1);
+    expect('extraKey' in s.customTopics[0]).toBe(false);
+    expect(s.customFlashcards).toHaveLength(1);
+    expect('extraKey' in s.customFlashcards[0]).toBe(false);
+    expect(s.lastContentSync).toBe('2026-05-01');
+  });
+});
+
+describe('sanitizeContentPack', () => {
+  it('fills omitted optional fields, strips unknown keys, drops invalid items, and normalizes packId', () => {
+    const clean = sanitizeContentPack(
+      {
+        packId: '',
+        title: 'External Pack',
+        version: '1.0',
+        publishedAt: '2026-06-01',
+        description: '',
+        topics: [
+          {
+            id: 'tp-1',
+            title: 'Pack Topic',
+            category: 'Cat',
+            summary: 'Sum',
+            domain: 'cases',
+            author: 'stripped',
+          } as never,
+          null as never,
+          { id: 'incomplete' } as never,
+        ],
+        flashcards: [
+          {
+            id: 'fc-1',
+            category: 'Case Studies',
+            difficulty: 'Staff+',
+            front: 'Front?',
+            back: 'Back!',
+            extra: true,
+          } as never,
+          null as never,
+          { id: 'bad-card' } as never,
+        ],
+      } as ContentPack,
+      '2026-06-01'
+    );
+
+    expect(clean.packId).toBe('imported-2026-06-01');
+    expect(clean.topics).toEqual([
+      {
+        id: 'tp-1',
+        title: 'Pack Topic',
+        category: 'Cat',
+        summary: 'Sum',
+        tags: [],
+        createdAt: '2026-06-01',
+        domain: 'cases',
+        keyTakeaways: [],
+        architecturalNotes: '',
+      },
+    ]);
+    expect(clean.flashcards).toEqual([
+      {
+        id: 'fc-1',
+        category: 'Case Studies',
+        difficulty: 'Staff+',
+        front: 'Front?',
+        back: 'Back!',
+        keyTakeaway: '',
+        tags: [],
+        isCustom: true,
+      },
+    ]);
   });
 });
 

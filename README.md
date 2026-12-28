@@ -154,9 +154,12 @@ system-design-study-app/
 │   │   │   ├── TradeoffRadar.tsx           # 6-axis SVG radar & quantitative score bar chart
 │   │   │   └── TradeoffSimulators.tsx      # CAP/PACELC, M/M/1 Queue, Quorum, Isolation & Cache labs
 │   │   ├── layout/
+│   │   │   ├── AuthButton.tsx              # Google sign-in / sign-out header controls
 │   │   │   ├── CommandPalette.tsx          # Global Ctrl+K / Cmd+K fuzzy search & deep-link modal
-│   │   │   ├── Navbar.tsx                  # Mastery progress, search trigger & JSON export/import
-│   │   │   └── Sidebar.tsx                 # 7-module navigation & domain mastery badges
+│   │   │   ├── MobileBottomNav.tsx         # Mobile bottom navigation bar
+│   │   │   ├── Navbar.tsx                  # Mastery progress, search trigger & account controls
+│   │   │   ├── Sidebar.tsx                 # 7-module navigation & domain mastery badges
+│   │   │   └── SignInBanner.tsx            # Dismissible anonymous cloud-sync prompt
 │   │   └── views/
 │   │       ├── ActiveRecallView.tsx        # Leitner 5-box flashcards, quizzes & latency cheat sheet
 │   │       ├── CaseStudiesView.tsx         # 7 case studies, capacity sliders & 45m interview timer
@@ -166,6 +169,8 @@ system-design-study-app/
 │   │       ├── PatternsCatalogView.tsx     # 28 GoF + Distributed patterns & anti-pattern diffs
 │   │       └── TradeoffsExplorerView.tsx   # 8 core trade-off spectrums & embedded simulators
 │   ├── context/
+│   │   ├── AuthContext.tsx       # Firebase Auth Google sign-in provider (falls back to local-only)
+│   │   ├── CloudSyncContext.tsx  # Sync status announcer & conflict resolution modal
 │   │   └── StudyContext.tsx      # Local-first state provider (localStorage + custom packs)
 │   ├── data/
 │   │   ├── caseStudies.ts        # 7 end-to-end production system design case studies
@@ -174,11 +179,21 @@ system-design-study-app/
 │   │   ├── frameworkMatrices.ts  # 7 head-to-head infrastructure comparison matrices
 │   │   ├── softwarePatterns.ts   # 15 classic Gang of Four patterns in modern TypeScript
 │   │   └── systemTradeoffs.ts    # 8 core distributed system trade-off models
+│   ├── hooks/
+│   │   └── useCloudSync.ts       # Debounced Firestore sync, reconciliation & retry hook
+│   ├── lib/
+│   │   ├── confirmMessages.ts    # Truthful sign-out & reset confirmation messages
+│   │   ├── firebase.ts           # Env-driven Firebase Auth & Firestore initialization
+│   │   ├── progressRepo.ts       # Firestore repository & structured FirestoreErrorInfo
+│   │   └── studyState.ts         # Schema sanitization, deterministic merge & stableStringify
 │   ├── types/
 │   │   └── index.ts              # Strict TypeScript interfaces for all curriculum domains
 │   ├── App.tsx                   # Root view router & global keyboard shortcut orchestration
 │   ├── index.css                 # Tailwind CSS v4 theme & custom dark-mode scrollbar styling
 │   └── main.tsx                  # React 19 application entry point
+├── firebase-blueprint.json       # Firestore data-model blueprint
+├── firebase.json                 # Firebase CLI rules mapping
+├── firestore.rules               # Owner-only Firestore security rules & schema validators
 ├── index.html
 ├── package.json
 ├── tsconfig.json
@@ -198,7 +213,7 @@ Progress is stored in `localStorage` by default. When Firebase is configured, us
 
 ### 1. Environment variables (local & Vercel)
 
-Copy `.env.example` to `.env.local` for local development (never commit `.env.local`), and configure the same variables in your **Vercel Project Settings -> Environment Variables** (`Production` and `Preview`):
+Copy `.env.example` to `.env.local` for local development (never commit `.env.local`), and configure the same variables in your **Vercel Project Settings -> Environment Variables** (`Production`, and optionally `Preview`):
 
 ```bash
 VITE_FIREBASE_API_KEY=
@@ -214,8 +229,8 @@ When any required variable (`API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `APP_ID`) is
 
 ### 2. Firebase Auth & Firestore setup
 
-1. **Authentication**: Enable **Google** sign-in in Firebase Auth and ensure `localhost` plus your production Vercel domain (e.g. `system-design-study-app.vercel.app`) are listed under **Authorized domains**.
-2. **Firestore Security Rules** ([`firestore.rules`](firestore.rules), mapped in [`firebase.json`](firebase.json) and documented in [`firebase-blueprint.json`](firebase-blueprint.json)): Restrict access strictly to each authenticated user's own `users/{uid}/state/progress` document with schema, server-timestamp, and size validation:
+1. **Authentication**: Enable **Google** sign-in in Firebase Auth and ensure `localhost` plus your production Vercel domain (e.g. `system-design-study-app.vercel.app`) are listed under **Authorized domains**. *(Note: Firebase Auth does not support wildcard `*.vercel.app` domains, so if testing Google Sign-In on a Vercel Preview URL, add that specific preview hostname to Authorized domains as well.)*
+2. **Firestore Security Rules** ([`firestore.rules`](firestore.rules), mapped in [`firebase.json`](firebase.json) and documented in [`firebase-blueprint.json`](firebase-blueprint.json)): Restrict access strictly to each authenticated user's own `users/{uid}/state/progress` document with schema, server-timestamp, and size validation (use `(default)` for `<DATABASE_ID>` when `VITE_FIREBASE_FIRESTORE_DATABASE_ID` is unset, or your named database ID otherwise):
    ```bash
    gcloud alpha firebase security-rules release "cloud.firestore/<DATABASE_ID>" \
      --source=firestore.rules \

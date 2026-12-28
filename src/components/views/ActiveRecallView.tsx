@@ -107,7 +107,7 @@ export const ActiveRecallView: React.FC = () => {
 
   const allFlashcards: FlashcardItem[] = useMemo(() => {
     const seen = new Set(FLASHCARDS.map((c) => c.id));
-    const extras = customFlashcards.filter((c) => c && c.id && !seen.has(c.id));
+    const extras = customFlashcards.filter((c) => !seen.has(c.id));
     return [...FLASHCARDS, ...extras];
   }, [customFlashcards]);
 

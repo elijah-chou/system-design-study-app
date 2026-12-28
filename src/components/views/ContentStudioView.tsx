@@ -637,6 +637,7 @@ export const ContentStudioView: React.FC = () => {
             <input
               type="text"
               required
+              maxLength={300}
               value={topicTitle}
               onChange={(e) => setTopicTitle(e.target.value)}
               placeholder="Topic Title (e.g., Stripe Idempotent Ledger Keys)"
@@ -645,6 +646,7 @@ export const ContentStudioView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
+                maxLength={200}
                 value={topicCategory}
                 onChange={(e) => setTopicCategory(e.target.value)}
                 placeholder="Category"
@@ -674,6 +676,7 @@ export const ContentStudioView: React.FC = () => {
             <textarea
               required
               rows={2}
+              maxLength={5000}
               value={topicSummary}
               onChange={(e) => setTopicSummary(e.target.value)}
               placeholder="Core architectural summary..."
@@ -688,6 +691,7 @@ export const ContentStudioView: React.FC = () => {
             />
             <textarea
               rows={2}
+              maxLength={20000}
               value={topicNotes}
               onChange={(e) => setTopicNotes(e.target.value)}
               placeholder="Staff-level trade-off & failure mode notes..."
@@ -739,6 +743,7 @@ export const ContentStudioView: React.FC = () => {
             <textarea
               required
               rows={3}
+              maxLength={5000}
               value={fcFront}
               onChange={(e) => setFcFront(e.target.value)}
               placeholder="Front Question (e.g. When does Read-Repair cause stale reads in Dynamo quorum systems?)"
@@ -747,6 +752,7 @@ export const ContentStudioView: React.FC = () => {
             <textarea
               required
               rows={3}
+              maxLength={10000}
               value={fcBack}
               onChange={(e) => setFcBack(e.target.value)}
               placeholder="Back Answer & Architectural Defense..."
@@ -754,6 +760,7 @@ export const ContentStudioView: React.FC = () => {
             />
             <input
               type="text"
+              maxLength={2000}
               value={fcTakeaway}
               onChange={(e) => setFcTakeaway(e.target.value)}
               placeholder="One-line Key Takeaway"

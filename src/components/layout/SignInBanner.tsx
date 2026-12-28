@@ -14,7 +14,7 @@ function readDismissed(): boolean {
 
 /** Dismissible prompt inviting anonymous users to sign in when Firebase is configured. */
 export const SignInBanner: React.FC = () => {
-  const { user, loading, configured, signIn } = useAuth();
+  const { user, loading, configured, error, signIn } = useAuth();
   const [dismissed, setDismissed] = useState<boolean>(() => readDismissed());
 
   if (!configured || loading || user || dismissed) return null;
@@ -36,7 +36,7 @@ export const SignInBanner: React.FC = () => {
     >
       <div className="flex items-start sm:items-center gap-3 min-w-0">
         <div className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 shrink-0">
-          <Cloud className="w-4 h-4" />
+          <Cloud aria-hidden="true" className="w-4 h-4" />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-slate-100">
@@ -45,15 +45,20 @@ export const SignInBanner: React.FC = () => {
           <p className="text-xs text-slate-400">
             Sync your mastery ratings, bookmarks, notes, and flashcard boxes to your Google account.
           </p>
+          {error && (
+            <p role="alert" className="text-xs text-rose-300 mt-1">
+              {error}
+            </p>
+          )}
         </div>
       </div>
       <div className="flex items-center justify-end gap-2 shrink-0">
         <button
           type="button"
           onClick={() => void signIn()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-medium text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-medium text-white transition-colors cursor-pointer"
         >
-          <LogIn className="w-3.5 h-3.5" />
+          <LogIn aria-hidden="true" className="w-3.5 h-3.5" />
           <span>Sign in with Google</span>
         </button>
         <button
@@ -61,9 +66,9 @@ export const SignInBanner: React.FC = () => {
           onClick={handleDismiss}
           aria-label="Dismiss sign-in prompt"
           title="Dismiss"
-          className="inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 transition-colors cursor-pointer"
+          className="inline-flex p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
     </div>

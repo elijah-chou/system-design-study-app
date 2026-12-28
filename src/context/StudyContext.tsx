@@ -13,7 +13,12 @@ import {
   PersistedState,
   DEFAULT_PERSISTED_STATE,
   RECOGNIZED_PERSISTED_KEYS,
+  MAX_BOOKMARKS,
+  MAX_CUSTOM_TOPICS,
+  MAX_CUSTOM_FLASHCARDS,
+  MAX_INSTALLED_PACKS,
   isPlainRecord,
+  sanitizeContentPack,
   sanitizePersistedState,
 } from '../lib/studyState';
 
@@ -107,7 +112,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ...prev,
         bookmarks: exists
           ? prev.bookmarks.filter((b) => b !== id)
-          : [...prev.bookmarks, id],
+          : [...prev.bookmarks, id].slice(0, MAX_BOOKMARKS),
       };
     });
   }, []);
@@ -191,7 +196,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
     setPersisted((prev) => ({
       ...prev,
-      customTopics: [newTopic, ...prev.customTopics],
+      customTopics: [newTopic, ...prev.customTopics].slice(0, MAX_CUSTOM_TOPICS),
       lastContentSync: new Date().toISOString().slice(0, 10),
     }));
   }, []);
@@ -221,7 +226,7 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
     setPersisted((prev) => ({
       ...prev,
-      customFlashcards: [newCard, ...prev.customFlashcards],
+      customFlashcards: [newCard, ...prev.customFlashcards].slice(0, MAX_CUSTOM_FLASHCARDS),
       lastContentSync: new Date().toISOString().slice(0, 10),
     }));
   }, []);
@@ -239,13 +244,13 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const installContentPack = useCallback((pack: ContentPack): { addedTopics: number; addedCards: number } => {
+    const today = new Date().toISOString().slice(0, 10);
+    const cleanPack = sanitizeContentPack(pack, today);
     const existingTopicIds = new Set(persisted.customTopics.map((t) => t.id));
     const existingCardIds = new Set(persisted.customFlashcards.map((c) => c.id));
 
-    const newTopics = (pack.topics || []).filter((t) => !existingTopicIds.has(t.id));
-    const newCards = (pack.flashcards || [])
-      .filter((c) => !existingCardIds.has(c.id))
-      .map((c) => ({ ...c, isCustom: true }));
+    const newTopics = cleanPack.topics.filter((t) => !existingTopicIds.has(t.id));
+    const newCards = cleanPack.flashcards.filter((c) => !existingCardIds.has(c.id));
 
     const addedTopics = newTopics.length;
     const addedCards = newCards.length;
@@ -254,21 +259,19 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const prevTopicIds = new Set(prev.customTopics.map((t) => t.id));
       const prevCardIds = new Set(prev.customFlashcards.map((c) => c.id));
 
-      const safeNewTopics = (pack.topics || []).filter((t) => !prevTopicIds.has(t.id));
-      const safeNewCards = (pack.flashcards || [])
-        .filter((c) => !prevCardIds.has(c.id))
-        .map((c) => ({ ...c, isCustom: true }));
+      const safeNewTopics = cleanPack.topics.filter((t) => !prevTopicIds.has(t.id));
+      const safeNewCards = cleanPack.flashcards.filter((c) => !prevCardIds.has(c.id));
 
-      const nextPacks = prev.installedPacks.includes(pack.packId)
+      const nextPacks = prev.installedPacks.includes(cleanPack.packId)
         ? prev.installedPacks
-        : [...prev.installedPacks, pack.packId];
+        : [...prev.installedPacks, cleanPack.packId].slice(0, MAX_INSTALLED_PACKS);
 
       return {
         ...prev,
-        customTopics: [...safeNewTopics, ...prev.customTopics],
-        customFlashcards: [...safeNewCards, ...prev.customFlashcards],
+        customTopics: [...safeNewTopics, ...prev.customTopics].slice(0, MAX_CUSTOM_TOPICS),
+        customFlashcards: [...safeNewCards, ...prev.customFlashcards].slice(0, MAX_CUSTOM_FLASHCARDS),
         installedPacks: nextPacks,
-        lastContentSync: new Date().toISOString().slice(0, 10),
+        lastContentSync: today,
       };
     });
 

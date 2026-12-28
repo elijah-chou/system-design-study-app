@@ -205,7 +205,7 @@ export const DashboardView: React.FC = () => {
   const flashcardStats = useMemo(() => {
     const activeCardIds = new Set(FLASHCARDS.map((c) => c.id));
     customFlashcards.forEach((c) => {
-      if (c && c.id) activeCardIds.add(c.id);
+      activeCardIds.add(c.id);
     });
     const totalCards = activeCardIds.size;
     const reviewedIds = Object.keys(flashcardScores).filter((id) => activeCardIds.has(id));

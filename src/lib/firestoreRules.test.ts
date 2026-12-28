@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { RECOGNIZED_PERSISTED_KEYS } from './studyState';
+import {
+  RECOGNIZED_PERSISTED_KEYS,
+  VALID_DIFFICULTIES,
+  VALID_DOMAINS,
+  VALID_FC_CATEGORIES,
+} from './studyState';
 import { PROGRESS_SCHEMA_VERSION } from './progressRepo';
 
 const ROOT = resolve(__dirname, '../..');
@@ -9,32 +14,41 @@ const readRepoFile = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
 
 describe('firestore.rules, firebase.json, and firebase-blueprint.json contract parity', () => {
   const rules = readRepoFile('firestore.rules');
+  // Strip single/double-quoted strings first, then strip line comments, so
+  // '//' or delimiters inside string literals never skew structural checks.
+  const strippedStrings = rules.replace(/'[^']*'/g, "''").replace(/"[^"]*"/g, '""');
+  const rulesStructure = strippedStrings
+    .split('\n')
+    .map((line) => line.replace(/\/\/.*$/, ''))
+    .join('\n');
   const rulesNoComments = rules
     .split('\n')
     .map((line) => line.replace(/\/\/.*$/, ''))
     .join('\n');
 
-  it('declares rules_version = 2 once at line 1 with balanced braces/parens and no ternary operators', () => {
+  it('declares rules_version = 2 once at line 1 with balanced delimiters and no ternary operators', () => {
     const lines = rules.split('\n');
     expect(lines[0].trim()).toBe("rules_version = '2';");
     expect(rules.match(/rules_version\s*=/g)).toHaveLength(1);
 
     let braces = 0;
     let parens = 0;
-    for (const ch of rulesNoComments) {
+    let brackets = 0;
+    for (const ch of rulesStructure) {
       if (ch === '{') braces++;
       else if (ch === '}') braces--;
       else if (ch === '(') parens++;
       else if (ch === ')') parens--;
+      else if (ch === '[') brackets++;
+      else if (ch === ']') brackets--;
       expect(braces).toBeGreaterThanOrEqual(0);
       expect(parens).toBeGreaterThanOrEqual(0);
+      expect(brackets).toBeGreaterThanOrEqual(0);
     }
     expect(braces).toBe(0);
     expect(parens).toBe(0);
-
-    // Strip quoted string literals before checking for ternary '?'
-    const withoutStrings = rulesNoComments.replace(/'[^']*'/g, "''").replace(/"[^"]*"/g, '""');
-    expect(withoutStrings).not.toContain('?');
+    expect(brackets).toBe(0);
+    expect(rulesStructure).not.toContain('?');
   });
 
   it('enforces owner-only least-privilege access and default deny with zero allow-all rules', () => {
@@ -53,9 +67,18 @@ describe('firestore.rules, firebase.json, and firebase-blueprint.json contract p
     expect(rulesNoComments).toMatch(/match\s+\/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
   });
 
-  it('stays in sync with RECOGNIZED_PERSISTED_KEYS and PROGRESS_SCHEMA_VERSION', () => {
+  it('stays in sync with RECOGNIZED_PERSISTED_KEYS, PROGRESS_SCHEMA_VERSION, and domain enums', () => {
     for (const key of RECOGNIZED_PERSISTED_KEYS) {
       expect(rulesNoComments).toContain(`'${key}'`);
+    }
+    for (const domain of VALID_DOMAINS) {
+      expect(rulesNoComments).toContain(`'${domain}'`);
+    }
+    for (const diff of VALID_DIFFICULTIES) {
+      expect(rulesNoComments).toContain(`'${diff}'`);
+    }
+    for (const cat of VALID_FC_CATEGORIES) {
+      expect(rulesNoComments).toContain(`'${cat}'`);
     }
     expect(rulesNoComments).toContain(`data.schemaVersion == ${PROGRESS_SCHEMA_VERSION}`);
     expect(rulesNoComments).toContain('data.updatedAt == request.time');

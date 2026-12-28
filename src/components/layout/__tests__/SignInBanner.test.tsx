@@ -40,12 +40,17 @@ describe('SignInBanner', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('invites anonymous users to sign in and triggers Google sign-in', () => {
+  it('invites anonymous users to sign in, renders sign-in errors, and triggers Google sign-in', () => {
     set();
-    render(<SignInBanner />);
+    const { rerender } = render(<SignInBanner />);
     expect(screen.getByText('Sign in to save progress across devices')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
     expect(signIn).toHaveBeenCalledTimes(1);
+
+    set({ error: 'Sign-in failed. Please try again.' });
+    rerender(<SignInBanner />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in failed');
   });
 
   it('persists dismissal across remounts', () => {
